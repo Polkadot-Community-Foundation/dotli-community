@@ -23,11 +23,11 @@ on:
       resume_run_id:
         description: Id of the run that built the artifact to publish (a failed run of this workflow on the same commit)
         required: false
-        default: ""
+        default: ''
       resume_manifest_sha256:
         description: The manifest sha256 that run's summary or build log names (with resume_run_id)
         required: false
-        default: ""
+        default: ''
 
 permissions:
   contents: read
@@ -38,7 +38,7 @@ concurrency:
 
 env:
   # The Node major of the VM's on-box build (Makefile, NODE_MAJOR).
-  NODE_VERSION: "24.22.3"
+  NODE_VERSION: '24.22.3'
   VITE_NETWORKS: pcf-devnet
   VITE_BRAND_VARIANT: devnet
   VITE_DESKTOP_DOWNLOAD_URL: https://github.com/Polkadot-Community-Foundation/polkadot-desktop-community/releases/latest
@@ -87,7 +87,7 @@ jobs:
       - name: Install dependencies
         working-directory: ${{ runner.temp }}/src
         env:
-          HUSKY: "0"
+          HUSKY: '0'
         run: npm ci --no-audit --no-fund
 
       - name: Build
@@ -129,8 +129,7 @@ jobs:
   publish:
     needs: build
     if: >-
-      !cancelled() &&
-      ((inputs.resume_run_id == '' && needs.build.result == 'success') ||
+      !cancelled() && ((inputs.resume_run_id == '' && needs.build.result == 'success') ||
        (inputs.resume_run_id != '' && needs.build.result == 'skipped'))
     name: Publish to the dev-dot.li bucket
     runs-on: ubuntu-24.04
@@ -231,7 +230,7 @@ jobs:
           BUCKET: ${{ vars.STATIC_SITE_BUCKET }}
           MANIFEST: ${{ inputs.resume_run_id != '' && inputs.resume_manifest_sha256 || needs.build.outputs.manifest }}
           CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE: ${{ steps.auth.outputs.credentials_file_path }}
-          CLOUDSDK_CORE_DISABLE_PROMPTS: "1"
+          CLOUDSDK_CORE_DISABLE_PROMPTS: '1'
         run: |
           set -euo pipefail
           trap 'rm -f -- "$CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE"' EXIT
