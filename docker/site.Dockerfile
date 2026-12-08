@@ -18,17 +18,18 @@ USER root
 # The image's own entrypoint edits /etc/nginx at start, which a read-only root refuses: nginx
 # runs directly with the configuration rendered here. The official image has no brotli module,
 # and no .br sibling is in the release. The template is mounted for the one step that renders it,
-# and the temporary directories `nginx -t` creates are removed, so that the layers on top of the
-# base hold only /etc/nginx/nginx.conf, /etc/nginx/snippets and /srv/dotli (the release check
-# compares them file by file).
+# and that step gets a /tmp of its own, so that what `nginx -t` writes there (its pid file and
+# temporary directories) never reaches a layer: the layers on top of the base hold only
+# /etc/nginx/nginx.conf, /etc/nginx/snippets and /srv/dotli (the release check compares them file
+# by file).
 COPY snippets/ /etc/nginx/snippets/
 RUN --mount=type=bind,source=nginx.site.conf.template,target=/run/nginx.site.conf.template \
+    --mount=type=tmpfs,target=/tmp \
     case "$DOMAIN" in *[!a-z0-9.-]* | "") echo "DOMAIN must be a lower case DNS name" >&2; exit 1 ;; esac \
  && envsubst '${DOMAIN}' < /run/nginx.site.conf.template > /etc/nginx/nginx.conf \
  && rm -rf /etc/nginx/conf.d /etc/nginx/templates \
  && printf 'gzip_static on;\n' > /etc/nginx/snippets/dotli-precompressed.conf \
- && nginx -t \
- && rm -rf /tmp/client_temp /tmp/proxy_temp /tmp/fastcgi_temp /tmp/uwsgi_temp /tmp/scgi_temp
+ && nginx -t
 
 # Owned by root, so nginx's user cannot change what it serves (site-image-check.sh also refuses
 # anything writable by others).
