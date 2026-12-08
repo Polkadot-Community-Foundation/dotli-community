@@ -12,7 +12,7 @@ describe('loadStack', () => {
     // When each one's stack loads
     const stacks = await Promise.all(NETWORK_NAMES.map(loadStack));
 
-    // Then each carries a signed link and its descriptor, and only pcf-devnet may use the dot TLD
+    // Then each carries a signed link and its descriptor, and only the .dot networks may use reserved values
     expect(
       stacks.map(({ pointer, descriptor, allowsReservedValues }) => ({
         signed: pointer.startsWith('polkadotapp://stack?key=0x'),
@@ -23,7 +23,7 @@ describe('loadStack', () => {
       NETWORK_NAMES.map(network => ({
         signed: true,
         hasDescriptor: true,
-        allowsReservedValues: network === 'pcf-devnet',
+        allowsReservedValues: network === 'pcf-devnet' || network === 'polkadot',
       })),
     );
   });
