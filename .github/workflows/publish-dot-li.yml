@@ -1,9 +1,8 @@
 name: Publish dot.li
 
-# PCF production website: a dispatch on `devnet` builds dot.li with the inputs the VM's
-# `make deploy ENV=summit` used (VITE_NETWORKS=pcf-devnet, the stock icons: dot.li serves the
-# devnet lane until it moves to production networks) and, behind the `dot.li` environment
-# approval, adds it to the website's bucket as releases/<commit>/.
+# PCF production website: a dispatch on `production` builds dot.li for the Polkadot network
+# (VITE_NETWORKS=polkadot, the stock icons) and, behind the `dot.li` environment approval, adds it
+# to the website's bucket as releases/<commit>/.
 # Nothing goes live here: which release the site serves, and which one may be published, are
 # reviewed changes made elsewhere.
 #
@@ -40,7 +39,7 @@ concurrency:
 env:
   # The Node major of the VM's on-box build (Makefile, NODE_MAJOR).
   NODE_VERSION: '24.22.3'
-  VITE_NETWORKS: pcf-devnet
+  VITE_NETWORKS: polkadot
   VITE_DESKTOP_DOWNLOAD_URL: https://github.com/Polkadot-Community-Foundation/polkadot-desktop-community/releases/latest
 
 jobs:
@@ -52,12 +51,12 @@ jobs:
     outputs:
       manifest: ${{ steps.manifest.outputs.sha256 }}
     steps:
-      # The publish job's identity admits only the devnet branch and a first attempt; failing
+      # The publish job's identity admits only the production branch and a first attempt; failing
       # here saves a build that could never be published.
-      - name: Require the devnet branch, first attempt
+      - name: Require the production branch, first attempt
         run: |
-          if [ "$GITHUB_REF" != refs/heads/devnet ]; then
-            echo "::error::dot.li is published only when dispatched on the devnet branch"
+          if [ "$GITHUB_REF" != refs/heads/production ]; then
+            echo "::error::dot.li is published only when dispatched on the production branch"
             exit 1
           fi
           if [ "$GITHUB_RUN_ATTEMPT" != 1 ]; then
@@ -140,10 +139,10 @@ jobs:
       actions: read # the artifact of the run resumed, and that run's details
       id-token: write # exchanged through Workload Identity Federation for the upload
     steps:
-      - name: Require the devnet branch, first attempt
+      - name: Require the production branch, first attempt
         run: |
-          if [ "$GITHUB_REF" != refs/heads/devnet ] || [ "$GITHUB_RUN_ATTEMPT" != 1 ]; then
-            echo "::error::dot.li is published only from a first attempt on the devnet branch"
+          if [ "$GITHUB_REF" != refs/heads/production ] || [ "$GITHUB_RUN_ATTEMPT" != 1 ]; then
+            echo "::error::dot.li is published only from a first attempt on the production branch"
             exit 1
           fi
 
@@ -163,9 +162,9 @@ jobs:
             --jq '[.path, .head_branch, .head_sha, .event, (.repository.id | tostring), (.actor.id | tostring)] | @tsv' > run.tsv
           IFS=$'\t' read -r path branch sha event repo_id actor_id < run.tsv
           [ "${path%%@*}" = .github/workflows/publish-dot-li.yml ] \
-            && [ "$branch" = devnet ] && [ "$sha" = "$GITHUB_SHA" ] && [ "$event" = workflow_dispatch ] \
+            && [ "$branch" = production ] && [ "$sha" = "$GITHUB_SHA" ] && [ "$event" = workflow_dispatch ] \
             && [ "$repo_id" = "$GITHUB_REPOSITORY_ID" ] && [ "$actor_id" = "$GITHUB_ACTOR_ID" ] \
-            || { echo "::error::run $RUN_ID is not a dispatch of this workflow by the same person on devnet at $GITHUB_SHA"; exit 1; }
+            || { echo "::error::run $RUN_ID is not a dispatch of this workflow by the same person on production at $GITHUB_SHA"; exit 1; }
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
