@@ -7,6 +7,7 @@
 
 import { fileURLToPath } from 'node:url';
 import { mergeConfig } from 'vite';
+import solid from '@solidjs/vite-plugin';
 import type { StorybookConfig } from 'storybook-solidjs-vite';
 import { cssModules } from '@config/vite/css-modules';
 import { inlineScript } from '@config/vite/inline-script';
@@ -25,15 +26,15 @@ function plugins() {
 const config: StorybookConfig = {
   framework: 'storybook-solidjs-vite',
   stories: ['../apps/*/src/**/*.stories.tsx', '../packages/*/src/**/*.stories.tsx'],
-  addons: ['@storybook/addon-docs', '@storybook/addon-a11y', '@storybook/addon-vitest'],
+  addons: ['@storybook/addon-docs', '@storybook/addon-a11y', '@config/apca', '@storybook/addon-vitest'],
   // Before this folder's preview, which Storybook applies last.
   previewAnnotations: (entries: string[] = []) => [...entries, shared('preview'), shared('page-frame')],
   core: { disableTelemetry: true },
-  // No Solid plugin here. The framework's viteFinal already adds one, and a second compiles every component twice.
+  // The framework adds no Solid plugin, so the page build brings its own.
   viteFinal: config =>
     mergeConfig(config, {
       css: { modules: cssModules() },
-      plugins: plugins(),
+      plugins: [solid(), ...plugins()],
       worker: { plugins },
       define: { ...TEST_DEFINES },
     }),
