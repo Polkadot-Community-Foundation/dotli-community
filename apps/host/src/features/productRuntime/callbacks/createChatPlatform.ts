@@ -20,13 +20,9 @@ type Params = {
  */
 export function createChatPlatform({ chat = chatStore }: Params = {}): Required<ChatPlatform> {
   return {
-    async createChatRoom(product, request) {
-      const status = await chat.createRoom(product.productId, {
-        roomId: request.roomId,
-        name: request.name,
-        icon: request.icon,
-      });
-      return { status };
+    // The host serves every part of a room, so a room's config, which hands parts to the product, is not kept.
+    async createChatRoom(product, roomId, request) {
+      return await chat.createRoom(product.productId, { roomId, name: request.name, icon: request.icon });
     },
 
     async setChatRoomFooter(product, request) {
@@ -63,11 +59,14 @@ export function createChatPlatform({ chat = chatStore }: Params = {}): Required<
   };
 }
 
-/** The footer a room stores for the one a product sets. Throws for a card, since this host draws no card footer. */
+/** The footer a room stores for the one a product sets. A card is copied, so the room holds no wire object. */
 function toStoredFooter(footer: ChatRoomFooter): StoredFooter {
-  const kind = typeof footer === 'string' ? footer : footer.tag;
-  if (kind === 'Card') {
-    throw new Error('A card footer is not supported');
+  if (typeof footer === 'string') {
+    return footer;
   }
-  return kind;
+  if (footer.tag === 'Card') {
+    const { messageType, payload } = footer.value;
+    return { tag: 'Card', value: { messageType, payload } };
+  }
+  return footer.tag;
 }
