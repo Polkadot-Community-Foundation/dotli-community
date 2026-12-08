@@ -1,6 +1,8 @@
 // Copyright 2026 Parity Technologies (UK) Ltd.
 // SPDX-License-Identifier: AGPL-3.0-only
 
+/* eslint-disable no-restricted-properties -- Predates the story contract: its plays still assert copy. */
+
 import { createSignal, lazy } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { Meta, StoryObj } from 'storybook-solidjs-vite';
@@ -79,14 +81,14 @@ const CONTENTS = {
   text: () => <p style={{ padding: '12px', margin: '0' }}>Nothing to press here.</p>,
   link: () => (
     <p style={{ padding: '12px', margin: '0' }}>
-      <a href="#story-link" data-testid="inside-link">
+      <a href="#story-link" data-testid="inside-link" style={{ color: 'var(--chrome-text)' }}>
         Read more
       </a>
     </p>
   ),
   'link-first': () => (
     <div style={{ padding: '12px', display: 'flex', gap: '8px' }}>
-      <a href="#story-link" data-testid="inside-link">
+      <a href="#story-link" data-testid="inside-link" style={{ color: 'var(--chrome-text)' }}>
         Read more
       </a>
       <select aria-label="Network" data-testid="inside-select">

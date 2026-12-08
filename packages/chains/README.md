@@ -30,7 +30,8 @@ pool.
 | `createCoreRpcChainTransport`, `isCoreRpcChainSupported`, `getConnectedAssetHubRpcEndpoint` | Gateway chains.                    |
 | `ChainTransport`, `ChainTransportHooks`, `ConnectionStatus`, `RPC_FOLLOW_LIMIT`             | Transport types and follow limit.  |
 | `createChainPool`, `ChainPool`, `ChainPoolControl`, `ChainPoolWatcher`, `ChainActivity`     | The chain pool.                    |
-| `requireBrokerLocalProvider`, `ChainBrokerManager`, `StringJsonRpcConnection`               | A provider leased from the broker. |
+| `StringJsonRpcConnection`                                                                   | A remote session on the pool.      |
+| `requireBrokerLocalProvider`                                                                | A provider leased from the broker. |
 | `ChainHaltError`, `getHaltReason`, `RemoteChainHalt`, `createChainHaltedError`              | Chain halts.                       |
 | `createJsonRpcError`                                                                        | Every transport's error answer.    |
 | `loadProvider`                                                                              | Lazy loader of the light client.   |
@@ -52,15 +53,30 @@ flowchart LR
   lc -. lifecycle snapshots .-> sync[sync reporting]
 ```
 
-- **Light client:** one per context. Its database is saved per genesis hash, so a repeat visit skips the checkpoint
+- **Light client:** one per context. It runs the chains of the active network's signed stack, which its deps load, and
+  never the engine's bundled catalog. Its database is saved per genesis hash, so a repeat visit skips the checkpoint
   sync.
+- **Engine start:** opens the copy of the stack its deps read, the stored one first, with no wait on the network. Each
+  light spec the descriptor names comes from the specs kept from an earlier start, by its SHA-256, else from the
+  network, retried. Once the engine accepted every spec, the set is kept for the next start. A spec the engine refuses
+  means the copy went stale, so the start waits for the newer copy its deps fetch and runs again from it. A spec that
+  still cannot be had, or a refusal with no newer copy, fails the start, and the light client turns fatal.
+- **Spec refresh:** when a newer copy arrives after a start from an older one, its specs are fetched and checked on an
+  engine builder that is freed afterwards. They are kept for the next start, while the running engine keeps its copy. A
+  failure here is reported and fails nothing.
+- **Copy kept on acceptance:** the deps store a fetched copy only when the start keeps it, whether the start opened it
+  or it is the newer copy. The start keeps it once the engine took it, and the deps store it with its specs in one
+  write. A refused copy and a refresh that fails keep nothing, so the next start opens the copy whose specs it holds.
+  The start keeps a copy at one of these points:
+  - once the start opened it
+  - once it started again from it after a refusal, or a refresh checked its specs
 - **Gateway providers:** reconnect and replay subscriptions. They never import smoldot.
-- **Pool:** each lease is a consumer. A chain closes after its last lease, or at once when it halts. Watchers and status
-  listeners hear each change once the call that made it has returned, so one that asks the pool for a chain finds the
-  pool settled.
+- **Pool:** each lease is a consumer. A chain closes after its last lease, or at once when it halts. Watchers hear each
+  change once the call that made it has returned, so one that asks the pool for a chain finds the pool settled.
 - **Healing:** a local lease takes the rebuilt chain after a halt. A remote session ends and hears why.
 - **Lanes:** each lane is one connection. Follows spread across lanes to stay under the transport's follow limit. A halt
-  of any lane halts the chain.
+  of any lane halts the chain. A chain reads connected while any lane is, and connecting only while none is and one
+  opens.
 - **Pause:** closes every connection and keeps every lease. Sessions above stay connected.
 - **Broker:** shares one connection between JSON-RPC sessions. Each session owns its own upstream follow. A halt is
   final.
