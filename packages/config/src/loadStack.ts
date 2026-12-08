@@ -32,6 +32,8 @@ const SOURCES: Record<Network, StackSource> = {
   previewnet: { load: () => import('../.trinity/previewnet.json?raw'), allowsReservedValues: false },
   // Registers names under `dot`.
   'pcf-devnet': { load: () => import('../.trinity/pcf-devnet.json?raw'), allowsReservedValues: true },
+  // Polkadot itself: its genesis hashes and the `dot` TLD.
+  polkadot: { load: () => import('../.trinity/polkadot.json?raw'), allowsReservedValues: true },
 };
 
 /** Resolves with `network`'s bundled stack. Rejects when its chunk fails to load. */
