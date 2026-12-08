@@ -1,20 +1,23 @@
 name: Publish dot.li
 
 # PCF production website: a dispatch on `production` builds dot.li for the Polkadot network
-# (VITE_NETWORKS=polkadot, the stock icons) and, behind the `dot.li` environment approval, adds it
-# to the website's bucket as releases/<commit>/.
-# Nothing goes live here: which release the site serves, and which one may be published, are
-# reviewed changes made elsewhere.
+# (VITE_NETWORKS=polkadot, the stock icons) and, behind the `dot.li` environment approval, pushes
+# it to the website's image repository as the release image <repository>/web:<commit>
+# (docker/site.Dockerfile: the pinned nginx, the site's routes and headers, the build's files) and
+# attests the image's build provenance. Nothing goes live here: which image the site's VMs run,
+# and which release may be pushed, are reviewed changes made elsewhere, after the image's
+# attestation and files are checked.
 #
-# Only the publish job can mint a cloud token, and it runs no build code: pinned actions and the
-# scripts in .github/scripts. The build passes it the release as an Actions artifact; the
-# repository is public, so anyone signed in to GitHub can download it, which gives away nothing
-# the website does not serve. The publish job checks it against the build job's manifest before
-# uploading.
+# Only the publish job can mint a cloud token, and it runs no build code: pinned actions, the
+# scripts in .github/scripts and a Docker build that only copies the checked files onto the
+# pinned base. The build passes it the release as an Actions artifact; the repository is public,
+# so anyone signed in to GitHub can download it, which gives away nothing the website does not
+# serve. The publish job checks it against the build job's manifest, builds the image and checks
+# its files and answers before it authenticates.
 #
 # The build is not byte-reproducible (CSS module names follow the order of transforms), so a
 # publish that fails part-way is not dispatched again from scratch: a dispatch with
-# resume_run_id skips the build and uploads the failed run's own artifact, checked against the
+# resume_run_id skips the build and publishes the failed run's own artifact, checked against the
 # manifest hash from that run's summary.
 
 on:
@@ -41,6 +44,8 @@ env:
   NODE_VERSION: '24.22.3'
   VITE_NETWORKS: polkadot
   VITE_DESKTOP_DOWNLOAD_URL: https://github.com/Polkadot-Community-Foundation/polkadot-desktop-community/releases/latest
+  SITE_DOMAIN: dot.li
+  WORKFLOW_PATH: .github/workflows/publish-dot-li.yml
 
 jobs:
   build:
@@ -101,8 +106,8 @@ jobs:
           cp -a "$src/apps/host/dist" release/site/host
           cp -a "$src/apps/sandbox/dist" release/site/app
           cp -a "$src/apps/protocol/dist" release/site/protocol
-          # The routes serve the .gz siblings' bytes under the plain names; the .br siblings
-          # are not served.
+          # nginx sends a .gz sibling to a client that accepts gzip; the image's nginx has no
+          # brotli module, so the .br siblings are not served.
           find release/site -type f -name '*.br' -delete
           .github/scripts/static-site-plan.sh release/site > release/plan.tsv
           printf '%s\n' "$GITHUB_SHA" > release/commit
@@ -130,14 +135,15 @@ jobs:
     if: >-
       !cancelled() && ((inputs.resume_run_id == '' && needs.build.result == 'success') ||
        (inputs.resume_run_id != '' && needs.build.result == 'skipped'))
-    name: Publish to the dot.li bucket
+    name: Publish the dot.li image
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: dot.li
     permissions:
       contents: read
       actions: read # the artifact of the run resumed, and that run's details
-      id-token: write # exchanged through Workload Identity Federation for the upload
+      id-token: write # exchanged through Workload Identity Federation for the push; the attestation's signature
+      attestations: write # the image's build provenance
     steps:
       - name: Require the production branch, first attempt
         run: |
@@ -146,7 +152,7 @@ jobs:
             exit 1
           fi
 
-      # A resumed run uploads another run's artifact, so that run must be this workflow's, on this
+      # A resumed run publishes another run's artifact, so that run must be this workflow's, on this
       # branch and commit, started by a dispatch of the same person.
       - name: Check the run to resume
         if: inputs.resume_run_id != ''
@@ -169,7 +175,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: .github/scripts
+          sparse-checkout: |
+            .github/scripts
+            docker/site.Dockerfile
+            nginx
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -178,10 +187,11 @@ jobs:
           run-id: ${{ inputs.resume_run_id || github.run_id }}
           github-token: ${{ github.token }}
 
+      # The image holds exactly these files; the plan's checks (file lists, names, types) still
+      # guard what goes in.
       - name: Check the artifact against the build
         env:
           MANIFEST: ${{ inputs.resume_run_id != '' && inputs.resume_manifest_sha256 || needs.build.outputs.manifest }}
-          BUILD_RUN: ${{ inputs.resume_run_id || github.run_id }}
         run: |
           set -euo pipefail
           echo "$MANIFEST  release/manifest.sha256" | sha256sum --check --strict
@@ -190,18 +200,18 @@ jobs:
           present="$(cd release/site && find . -type f | sed 's#^\./##' | sort)"
           [ "$listed" = "$present" ] || { echo "::error::the artifact holds files the manifest does not list, or lacks some"; exit 1; }
           (cd release/site && sha256sum --check --strict --quiet ../manifest.sha256)
-          # The plan and the object list are made again here, from the checked files, rather than
-          # taken from the artifact.
-          prefix="releases/$GITHUB_SHA"
-          .github/scripts/static-site-plan.sh release/site > release/plan.checked.tsv
-          .github/scripts/static-site-objects.sh "$prefix" release/plan.checked.tsv > release/objects.json
-          # The claim: which build this release is. The first object written; a run whose claim
-          # differs from the one stored stops before writing anything else. A resume carries the
-          # original build run and manifest, so its claim is the same.
-          printf 'build-run %s\nmanifest %s\ncommit %s\n' "$BUILD_RUN" "$MANIFEST" "$GITHUB_SHA" > release/run
-          printf 'run\trelease/run\ttext/plain\tno-cache\t-\n' > release/plan.claim.tsv
-          printf 'objects.json\trelease/objects.json\tapplication/json\tno-cache\t-\n' > release/plan.last.tsv
-          printf 'manifest.sha256\trelease/manifest.sha256\ttext/plain\tno-cache\t-\n' >> release/plan.last.tsv
+          .github/scripts/static-site-plan.sh release/site > /dev/null
+
+      # Built and checked before any credential exists in the job: the image's files against the
+      # manifest, and its answers as the VMs run it.
+      - name: Build and check the image
+        env:
+          IMAGE: ${{ vars.SITE_IMAGE_REPOSITORY }}/web
+        run: |
+          set -euo pipefail
+          [[ "$IMAGE" =~ ^[a-z0-9-]+-docker\.pkg\.dev/[a-z0-9-]+/site/web$ ]] || { echo "::error::SITE_IMAGE_REPOSITORY is not set to the site's repository"; exit 1; }
+          .github/scripts/site-image-build.sh "$IMAGE:$GITHUB_SHA" "$SITE_DOMAIN" release
+          .github/scripts/site-image-check.sh "$IMAGE:$GITHUB_SHA" "$SITE_DOMAIN" release
 
       # Federated access tokens expire with the GitHub token they were exchanged for. Only the
       # lifetime is printed: a token of another audience, which no provider accepts.
@@ -217,34 +227,74 @@ jobs:
 
       # Nothing is exported into the job's environment; only the next step gets the credentials
       # file, and removes it when done.
-      - name: Authenticate for the upload
+      - name: Authenticate for the push
         id: auth
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           export_environment_variables: false
 
-      - name: Publish the release
+      # The tag is the commit, and the repository's tags are immutable: a commit's image is pushed
+      # once. If the tag already names an image (a run whose push answered but failed later, or
+      # whose answer was lost), that image is pulled and must pass the same checks; its digest is
+      # then attested. The runner's own gcloud is Docker's credential helper (no Cloud SDK
+      # download), and the Docker configuration it writes is removed with the credentials file.
+      - name: Push the image
+        id: push
         env:
-          BUCKET: ${{ vars.STATIC_SITE_BUCKET }}
-          MANIFEST: ${{ inputs.resume_run_id != '' && inputs.resume_manifest_sha256 || needs.build.outputs.manifest }}
+          IMAGE: ${{ vars.SITE_IMAGE_REPOSITORY }}/web
           CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE: ${{ steps.auth.outputs.credentials_file_path }}
           CLOUDSDK_CORE_DISABLE_PROMPTS: '1'
         run: |
           set -euo pipefail
-          trap 'rm -f -- "$CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE"' EXIT
-          prefix="releases/$GITHUB_SHA"
-          .github/scripts/gcs-publish-release.sh "$BUCKET" "$prefix" release/plan.claim.tsv
-          .github/scripts/gcs-publish-release.sh "$BUCKET" "$prefix" release/plan.checked.tsv
-          # Last, the object list and the manifest: the manifest's presence says the release is
-          # complete.
-          .github/scripts/gcs-publish-release.sh "$BUCKET" "$prefix" release/plan.last.tsv
+          # gcloud's and Docker's configuration live in the job's temporary directory, readable
+          # by the runner's user only, and go with the credentials file.
+          export DOCKER_CONFIG="$RUNNER_TEMP/docker-config" CLOUDSDK_CONFIG="$RUNNER_TEMP/gcloud-config"
+          trap 'rm -rf -- "$CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE" "$DOCKER_CONFIG" "$CLOUDSDK_CONFIG"' EXIT
+          mkdir -m 700 "$DOCKER_CONFIG" "$CLOUDSDK_CONFIG"
+          gcloud auth configure-docker "${IMAGE%%/*}" --quiet
+          if docker buildx imagetools inspect "$IMAGE:$GITHUB_SHA" > /dev/null 2>&1; then
+            echo "::warning::$IMAGE:$GITHUB_SHA already exists; checking that image instead of pushing"
+            docker pull "$IMAGE:$GITHUB_SHA"
+            .github/scripts/site-image-check.sh "$IMAGE:$GITHUB_SHA" "$SITE_DOMAIN" release
+            ref="$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_SHA")"
+            digest="${ref##*@}"
+          else
+            pushed="$(docker push "$IMAGE:$GITHUB_SHA")"
+            echo "$pushed"
+            [[ "$pushed" =~ digest:\ (sha256:[0-9a-f]{64}) ]] || { echo "::error::no digest in the push output"; exit 1; }
+            digest="${BASH_REMATCH[1]}"
+          fi
+          remote="$(docker buildx imagetools inspect "$IMAGE:$GITHUB_SHA" --format '{{json .Manifest.Digest}}' | tr -d '"')"
+          [ "$remote" = "$digest" ] || { echo "::error::the tag names $remote, not the checked $digest"; exit 1; }
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      # Kept in GitHub's attestation store, which is what `gh attestation verify` reads. It is
+      # verified before the image may be served.
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ vars.SITE_IMAGE_REPOSITORY }}/web
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: false
+
+      - name: Summary
+        env:
+          IMAGE: ${{ vars.SITE_IMAGE_REPOSITORY }}/web
+          DIGEST: ${{ steps.push.outputs.digest }}
+          MANIFEST: ${{ inputs.resume_run_id != '' && inputs.resume_manifest_sha256 || needs.build.outputs.manifest }}
+        run: |
+          set -euo pipefail
           {
-            echo "### Published \`$prefix/\`"
+            echo "### Pushed the image of \`$GITHUB_SHA\`"
             echo
-            echo "Commit \`$GITHUB_SHA\`, manifest sha256 \`$MANIFEST\`, $(wc -l < release/manifest.sha256) files,"
-            echo "objects.json sha256 \`$(sha256sum release/objects.json | cut -d' ' -f1)\`."
-            echo "Nothing went live."
+            echo '```'
+            echo "$IMAGE:$GITHUB_SHA"
+            echo "$IMAGE@$DIGEST"
+            echo '```'
+            echo
+            echo "Manifest sha256 \`$MANIFEST\`, $(wc -l < release/manifest.sha256) files. Nothing went live."
+            echo
+            echo "Check before publishing: \`gh attestation verify oci://$IMAGE@$DIGEST --repo $GITHUB_REPOSITORY --signer-workflow $GITHUB_REPOSITORY/$WORKFLOW_PATH --source-ref $GITHUB_REF --source-digest $GITHUB_SHA --deny-self-hosted-runners\`"
             echo
             echo "<details><summary>manifest.sha256</summary>"
             echo
