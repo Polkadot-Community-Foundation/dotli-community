@@ -57,6 +57,31 @@ describe('readChatImage', () => {
     expect(image.type).toBe('image/svg+xml');
   });
 
+  it('As a user, I see an image of repeated comment delimiters as unavailable without the host stalling', async () => {
+    // Given repeated `--><!--`, which a backtracking comment rule takes exponential time to reject: about half a second
+    // at this count, and longer than any test run at the sniff window's 146.
+    const delimiters = new TextEncoder().encode(`<!--${'--><!--'.repeat(26)}`);
+
+    // When
+    const started = performance.now();
+    const reason = await reasonOf(readChatImage(ARCHIVE_LOGO, serving(delimiters), new AbortController().signal));
+
+    // Then
+    expect(reason).toBe('unsupported_type');
+    expect(performance.now() - started).toBeLessThan(100);
+  });
+
+  it('As a user, I see markup between two comments before the root as no SVG', async () => {
+    // Given a comment that ends before text which is not part of any prolog.
+    const markup = new TextEncoder().encode('<!-- a --> text <!-- b --><svg xmlns="http://www.w3.org/2000/svg"/>');
+
+    // When
+    const reason = await reasonOf(readChatImage(ARCHIVE_LOGO, serving(markup), new AbortController().signal));
+
+    // Then
+    expect(reason).toBe('unsupported_type');
+  });
+
   it('As a user, I see an inline SVG as unavailable, since a tree carries no markup', async () => {
     // When
     const reason = await reasonOf(readChatImage(inline(SVG), never, new AbortController().signal));

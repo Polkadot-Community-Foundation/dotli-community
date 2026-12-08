@@ -32,9 +32,11 @@ const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const JPEG_MAGIC = [0xff, 0xd8, 0xff];
 const RIFF_MAGIC = [0x52, 0x49, 0x46, 0x46];
 const WEBP_MAGIC = [0x57, 0x45, 0x42, 0x50];
-// An SVG document names its root within its first bytes, after an XML declaration, comments or a doctype.
+// An SVG document names its root within its first bytes, after an XML declaration, comments or a doctype. A comment
+// ends at its first `-->`: a body that may run past it gives the regex many ways to split the same bytes, and a
+// product's image of repeated `--><!--` would then hold the main thread in backtracking.
 const SVG_SNIFF_BYTES = 1024;
-const SVG_ROOT = /^(?:\s|<\?xml[^>]*>|<!--[\s\S]*?-->|<!DOCTYPE[^>]*>)*<svg[\s>]/i;
+const SVG_ROOT = /^(?:\s|<\?xml[^>]*>|<!--(?:[^-]|-(?!->))*-->|<!DOCTYPE[^>]*>)*<svg[\s>]/i;
 
 /**
  * Resolves `source`'s bytes and type: inline bytes from the tree, else through `read`. Rejects with
