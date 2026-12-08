@@ -11,6 +11,7 @@ import { isLocalhost, setActiveNetwork } from '@dotli/config';
 import { createReporter, flushTelemetry, initSentry, installGlobalErrorHandlers, m } from '@dotli/metrics';
 import { byteMeter, chainSync, createLightClient, createLightClientDeps } from '@dotli/chains';
 import { createDotnsResolver } from '@dotli/resolver';
+import { createStackOfferReader } from '@dotli/storage';
 
 import { parseWorkerNetwork } from './parseWorkerNetwork.js';
 import { SHARED_WORKER_MODE } from '../kit/sharedWorkerMode.js';
@@ -33,14 +34,23 @@ if (network.success) {
 // Before the light client starts, or its first sockets go uncounted.
 byteMeter.install();
 
+const stackReader = createStackOfferReader();
+
 // The worker lives as long as its global, so the `dispose` it returns goes unused.
 startProtocolWorker({
   scope: self,
   network,
   flush: () => flushTelemetry(2_000, report),
   netBytes: { read: byteMeter.readBytesReceived },
-  // A worker has no session to tune it from.
-  lightClient: createLightClient(createLightClientDeps(null, isLocalhost)),
+  // A worker has no session to tune it from. A worker with no network serves nothing, so its light client never starts.
+  lightClient: createLightClient(
+    createLightClientDeps(null, isLocalhost, async () => {
+      if (!network.success) {
+        throw new Error(network.value);
+      }
+      return stackReader.read(network.value);
+    }),
+  ),
   // The resolver's factory by name, not its namespace, so the worker bundle keeps only what it calls of the resolver.
   resolver: {
     createDotnsResolver,
