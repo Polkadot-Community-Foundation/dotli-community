@@ -9,9 +9,10 @@ import { reportUnavailableImage } from '../reportUnavailableImage.js';
 import { imageStyle, modifierStyle } from './customStyles.js';
 import { ImageOffIcon } from './ImageOffIcon.js';
 import type { CustomImageLoad, KindValue } from './types.js';
+import { createImageUrl, revokeImageUrl } from './imageUrl.js';
 import s from './ImageNode.module.css';
 
-/** An image node's bytes: on their way, drawn from an object URL, or unavailable. */
+/** An image node's bytes: on their way, drawn from a URL, or unavailable. */
 type ImageState = { kind: 'loading' } | { kind: 'loaded'; url: string } | { kind: 'unavailable' };
 
 /**
@@ -32,7 +33,7 @@ export function ImageNode(props: { value: KindValue<'Image'>; loadImage: CustomI
         if (aborter.signal.aborted) {
           return;
         }
-        url = URL.createObjectURL(new Blob([image.bytes.slice()], { type: image.type }));
+        url = createImageUrl(image);
         setState({ kind: 'loaded', url });
       },
       () => {
@@ -44,7 +45,7 @@ export function ImageNode(props: { value: KindValue<'Image'>; loadImage: CustomI
     return () => {
       aborter.abort();
       if (url !== null) {
-        URL.revokeObjectURL(url);
+        revokeImageUrl(url);
       }
     };
   });
