@@ -38,6 +38,7 @@ certificates.
 | `CLOUDFLARE_API_TOKEN` | yes      | Cloudflare token with DNS edit on the zone.                                                                                                                                                         |
 | `REMOTE`               | no       | `user@host` override. When unset, the target resolves from `REMOTE_PRD` / `REMOTE_STG` (see [Configure deploy targets](#configure-deploy-targets)). Pass this to deploy a box not covered by those. |
 | `SENTRY_DSN`           | no       | Optional Sentry DSN (same value CI uses for `VITE_SENTRY_DSN`). `deploy-nginx` derives the `/t` tunnel proxy target from it. Can also live in `deploy.env`.                                         |
+| `PRODUCT_SENTRY_DSNS`  | no       | Optional Sentry DSNs of products, space-separated, on one ingest host. `deploy-nginx` opens `/t/<project-id>` on the app origin for each, forwarding with its key. Can also live in `deploy.env`.   |
 
 ## Configure deploy targets
 
@@ -89,7 +90,8 @@ On success the last line is `Provisioning complete for ENV=<env>.` and the site 
 - For nginx-only updates, `make deploy-nginx ENV=<env>`, or run the **Deploy nginx** workflow from the Actions tab: pick
   the environment and it runs the same target against that environment's box, behind that environment's protection
   rules. It deploys the config from the ref it was dispatched on, so `paseo.li` has to be dispatched from a release tag
-  and `paseoli.dev` from `main`.
+  and `paseoli.dev` from `main`. Once the config is live, the workflow runs the host-playground E2E suite against the
+  site, except on `paseo.fyi`.
 - To renew a certificate by hand, `make renew-cert ENV=<env>`, or run the **Renew certificate** workflow the same way.
   certbot renews only when the cert is within 30 days of expiry, and nginx reloads so it serves the new one.
 
