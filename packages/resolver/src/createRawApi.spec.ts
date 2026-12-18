@@ -8,7 +8,7 @@ import { createDeferred } from '@dotli/shared';
 import { catchError } from '@dotli/shared/testing';
 import { ApiStoppedError } from './apiStoppedError.js';
 import { createRawApi, type Api } from './createRawApi.js';
-import { getAccountInfoKey, getChildSlotKey } from './reviveStorageKeys.js';
+import { getAccountInfoKeys, getChildSlotKey } from './reviveStorageKeys.js';
 import { CONTRACT_ACCOUNT_INFO, CONTRACT_ADDRESS } from './testing/constants.js';
 import { createFakeSubstrateClient } from './testing/createFakeSubstrateClient.js';
 import { createNewBlockEvent } from './testing/createNewBlockEvent.js';
@@ -244,6 +244,25 @@ describe('createRawApi', () => {
     });
   });
 
+  it('As the resolver, I resolve the trie id of a contract whose hashed AccountInfoOf key read fails, and the read rejects without falling back to the Identity key', async () => {
+    // Given a failing hashed key read and an Identity key that holds the contract
+    const { client, follow } = createFakeSubstrateClient();
+    const api = createRawApi({ client });
+    follow.emit({ type: 'initialized', finalizedBlockHashes: ['0x0a'] });
+    const [hashedKey] = getAccountInfoKeys(CONTRACT_ADDRESS);
+    const failure = new Error('storage call failed');
+    follow.storage.mockImplementation((_hash, _type, key) =>
+      key === hashedKey ? Promise.reject(failure) : Promise.resolve(CONTRACT_ACCOUNT_INFO),
+    );
+
+    // When
+    const error = await api.resolveTrieId(CONTRACT_ADDRESS, '0x0a').catch((error: unknown) => error);
+
+    // Then
+    expect(error).toBe(failure);
+    expect(follow.storage.mock.calls.map(([, , key]) => key)).toEqual([hashedKey]);
+  });
+
   describe('batched reads', () => {
     beforeEach(() => {
       vi.useFakeTimers();
@@ -319,16 +338,18 @@ describe('createRawApi', () => {
     });
 
     it('As the resolver, I resolve the trie ids of two contracts and an account from the main trie and get null for the account that is not a contract', async () => {
-      // Given two contracts and an account that is not one
+      // Given two contracts, one under each AccountInfoOf key layout, and an account that is not one, whose hashed
+      // entry wins over a contract under its Identity key
       const { client, follow } = createFakeSubstrateClient();
       const api = createRawApi({ client });
       follow.emit({ type: 'initialized', finalizedBlockHashes: ['0x0a'] });
       const otherContract = '0x0000000000000000000000000000000000000002';
       const account = '0x0000000000000000000000000000000000000003';
       const accountInfos = new Map<string, string>([
-        [getAccountInfoKey(CONTRACT_ADDRESS), CONTRACT_ACCOUNT_INFO],
-        [getAccountInfoKey(otherContract), '0x000402'],
-        [getAccountInfoKey(account), '0x01'],
+        [getAccountInfoKeys(CONTRACT_ADDRESS)[0], CONTRACT_ACCOUNT_INFO],
+        [getAccountInfoKeys(otherContract)[1], '0x000402'],
+        [getAccountInfoKeys(account)[0], '0x01'],
+        [getAccountInfoKeys(account)[1], CONTRACT_ACCOUNT_INFO],
       ]);
       follow.storage.mockImplementation((_hash, _type, key) => Promise.resolve(accountInfos.get(key) ?? null));
 
