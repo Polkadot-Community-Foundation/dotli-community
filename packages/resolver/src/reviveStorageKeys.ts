@@ -4,7 +4,7 @@
 // The storage keys of a Revive contract, as `ReviveApi::get_storage` reads them: the contract's `trie_id` from
 // `AccountInfoOf` in the main trie, then each slot from that child trie.
 
-import { Twox128, Blake2256, Hex } from '@polkadot-api/substrate-bindings';
+import { Twox128, Blake2128Concat, Blake2256, Hex } from '@polkadot-api/substrate-bindings';
 import { mergeUint8 } from '@polkadot-api/utils';
 import { fromHex, toHex } from '@dotli/shared';
 
@@ -17,10 +17,16 @@ const ACCOUNT_INFO_OF_PREFIX = mergeUint8([
 
 const decodeVecU8 = Hex().dec;
 
-/** The main trie key of a contract's `AccountInfoOf` entry. */
-export function getAccountInfoKey(contractAddress: string): `0x${string}` {
-  // `AccountInfoOf` uses the Identity hasher.
-  return toHex(mergeUint8([ACCOUNT_INFO_OF_PREFIX, fromHex(contractAddress)]));
+/**
+ * The main trie keys a contract's `AccountInfoOf` entry can sit under, in the order to read them: newer Revive
+ * runtimes hash the address with `Blake2_128Concat`, older ones store it with `Identity`.
+ */
+export function getAccountInfoKeys(contractAddress: string): readonly [`0x${string}`, `0x${string}`] {
+  const address = fromHex(contractAddress);
+  return [
+    toHex(mergeUint8([ACCOUNT_INFO_OF_PREFIX, Blake2128Concat(address)])),
+    toHex(mergeUint8([ACCOUNT_INFO_OF_PREFIX, address])),
+  ];
 }
 
 /** The `trie_id` an `AccountInfoOf` value holds, or `null` when the account is not a contract. */
