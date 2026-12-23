@@ -43,7 +43,8 @@ export function startPage({ desktopOffer = true }: Params = {}): void {
     }),
   });
 
-  if (desktopOffer && !isMobileDevice()) {
+  // A build that names no download page has no desktop app to offer.
+  if (desktopOffer && (import.meta.env.VITE_DESKTOP_DOWNLOAD_URL ?? '') !== '' && !isMobileDevice()) {
     offerDesktopApp({
       storage: pageLocalStorage,
       notify: showNotification,
