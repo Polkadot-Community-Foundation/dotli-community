@@ -37,6 +37,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  VITE_APP_URL: https://dev-dot.li
   # The Node major of the VM's on-box build (Makefile, NODE_MAJOR).
   NODE_VERSION: '24.22.3'
   VITE_NETWORKS: pcf-devnet
@@ -93,6 +94,13 @@ jobs:
       - name: Build
         working-directory: ${{ runner.temp }}/src
         run: npm run build:prod
+
+      # A build without VITE_APP_URL succeeds, but its home links reload the app they are on.
+      - name: Check the home link
+        working-directory: ${{ runner.temp }}/src
+        run: |
+          grep -qF 'id="topbar-home" href="https://dev-dot.li"' apps/host/dist/index.html \
+            || { echo "::error::the home link does not go to https://dev-dot.li (check VITE_APP_URL)"; exit 1; }
 
       - name: Stage the release
         run: |
