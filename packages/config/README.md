@@ -81,6 +81,8 @@ The network table for Node tooling. Reads no page state.
   - the network
   - `smoldot-direct`, `smoldot-shared-worker` or `rpc-gateway` as the backend
   - cache switches
+- **Default backend:** the light client, or trusted providers in a build with `VITE_RPC_BY_DEFAULT`. That build stores
+  the backend under its own key, since every visit stores one and an earlier default would otherwise stick.
 - **Backend facts:** ask what a backend can do (`hasLightClient`), never compare its name.
 - **Chain roles:** a chain is named by its role (`relay`, `assethub`, `bulletin`, `people`) everywhere.
 - **URL form:** settings travel between origins as URL params. Defaults are stripped, so a clean URL means defaults.
