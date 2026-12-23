@@ -37,7 +37,6 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  VITE_APP_URL: https://dev-dot.li
   # The Node major of the VM's on-box build (Makefile, NODE_MAJOR).
   NODE_VERSION: '24.22.3'
   VITE_NETWORKS: pcf-devnet
@@ -48,6 +47,10 @@ jobs:
   build:
     name: Build dev-dot.li
     if: inputs.resume_run_id == ''
+    # Holds VITE_APP_URL.
+    environment:
+      name: dev-dot.li-build
+      deployment: false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
@@ -93,6 +96,8 @@ jobs:
 
       - name: Build
         working-directory: ${{ runner.temp }}/src
+        env:
+          VITE_APP_URL: ${{ vars.VITE_APP_URL }}
         run: npm run build:prod
 
       # A build without VITE_APP_URL succeeds, but its home links reload the app they are on.
