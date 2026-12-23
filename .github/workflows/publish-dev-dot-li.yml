@@ -52,6 +52,10 @@ jobs:
   build:
     name: Build dev-dot.li
     if: inputs.resume_run_id == ''
+    # Holds VITE_APP_URL.
+    environment:
+      name: dev-dot.li-build
+      deployment: false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
@@ -97,7 +101,16 @@ jobs:
 
       - name: Build
         working-directory: ${{ runner.temp }}/src
+        env:
+          VITE_APP_URL: ${{ vars.VITE_APP_URL }}
         run: npm run build:prod
+
+      # A build without VITE_APP_URL succeeds, but its home links reload the app they are on.
+      - name: Check the home link
+        working-directory: ${{ runner.temp }}/src
+        run: |
+          grep -qF 'id="topbar-home" href="https://dev-dot.li"' apps/host/dist/index.html \
+            || { echo "::error::the home link does not go to https://dev-dot.li (check VITE_APP_URL)"; exit 1; }
 
       - name: Stage the release
         run: |
