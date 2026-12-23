@@ -22,8 +22,8 @@ VITE_NETWORKS_devnet := pcf-devnet
 # Icon variant for the host shell (apps/host/public/brand/<variant>); unset keeps the stock icons.
 VITE_BRAND_VARIANT_devnet := devnet
 
-# Target of the "Get Polkadot Desktop" banner, for every gateway.
-VITE_DESKTOP_DOWNLOAD_URL := https://github.com/Polkadot-Community-Foundation/polkadot-desktop-community/releases/latest
+# Target of the "Get Polkadot Desktop" banner, for every gateway. Empty leaves the banner out.
+VITE_DESKTOP_DOWNLOAD_URL :=
 
 # `summit` and upstream's `polkadot` both serve dot.li, from different boxes.
 
