@@ -5,7 +5,7 @@
 
 import { Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { getDefaultBackend, hasLightClient } from '@dotli/config';
+import { hasLightClient } from '@dotli/config';
 import { useStore } from '@dotli/stores-solid';
 import { isResetRunning, pageSettingsActions, settingsState } from '../settings/index.js';
 import { LandingPartIsland } from './LandingPartIsland.js';
@@ -34,7 +34,7 @@ function BoundInvite(): JSX.Element {
     <Show when={trustedProvider()}>
       <LightClientInvite
         switching={switching()}
-        onSwitch={() => void pageSettingsActions.switchBackend(getDefaultBackend())}
+        onSwitch={() => void pageSettingsActions.switchBackend('smoldot-direct')}
       />
     </Show>
   );

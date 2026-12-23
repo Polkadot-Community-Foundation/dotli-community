@@ -102,6 +102,7 @@ jobs:
         working-directory: ${{ runner.temp }}/src
         env:
           VITE_APP_URL: ${{ vars.VITE_APP_URL }}
+          VITE_RPC_BY_DEFAULT: 'true'
         run: npm run build:prod
 
       # A build without VITE_APP_URL succeeds, but its home links reload the app they are on.
