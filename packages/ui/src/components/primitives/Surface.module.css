@@ -69,6 +69,7 @@
   color: var(--chrome-text-muted);
   font-size: var(--fs-caption);
   line-height: var(--lh-body);
+  text-wrap: pretty;
 }
 /* The narrowest the hint wraps to before the action takes its own row. */
 .foot > .hint {
