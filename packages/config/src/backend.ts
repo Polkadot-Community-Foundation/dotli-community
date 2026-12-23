@@ -39,7 +39,12 @@ export const BACKEND_FACTS = {
   },
 } satisfies Record<Backend, BackendFacts>;
 
-export const BACKEND_KEY = 'dotli:chain-backend';
+// Node loaders other than Vite's define no `import.meta.env`, which its type says is always there
+const RPC_BY_DEFAULT = (import.meta.env as ImportMetaEnv | undefined)?.VITE_RPC_BY_DEFAULT === 'true';
+
+// Every visit stores its backend, so a stored one may only be the default of an earlier build. A build that starts on
+// trusted providers keeps its own key, so returning visitors start on them too.
+export const BACKEND_KEY = RPC_BY_DEFAULT ? 'dotli:chain-backend:rpc-default' : 'dotli:chain-backend';
 
 /** A backend as written in storage, the link or the sandbox's URL, or null when it names none this build knows. */
 export function parseBackend(raw: string | null): Backend | null {
@@ -51,9 +56,9 @@ export function getBackend(): Backend {
   return activeSettings()?.backend ?? getDefaultBackend();
 }
 
-/** The backend a visitor starts on. */
+/** The backend a visitor starts on: trusted providers in a build with `VITE_RPC_BY_DEFAULT`, else the light client. */
 export function getDefaultBackend(): Backend {
-  return 'smoldot-direct';
+  return RPC_BY_DEFAULT ? 'rpc-gateway' : 'smoldot-direct';
 }
 
 /** Verified means smoldot end to end. rpc-gateway trusts operators for chain access and content. */
