@@ -13,9 +13,11 @@ import { m, setResolutionId } from '@dotli/metrics';
 import { getEndpointHost } from '@dotli/shared';
 
 import { createDecryptIfNeeded } from './archive/createDecryptIfNeeded.js';
+import { isInAppBrowser } from './kit/isInAppBrowser.js';
 import { SANDBOX_TIMEOUTS } from './kit/timeouts.js';
 import { createReloadOffer, listenForChunkFailures, showNotification, toasts } from '@dotli/ui';
 import { loadPageUi, loadSandboxChecker } from './boot/lazy.js';
+import { copyAppLink } from './screens/copyAppLink.js';
 import { createFallbackScreen } from './screens/createFallbackScreen.js';
 import { createSandboxUi } from './screens/createSandboxUi.js';
 import { showPasswordPrompt } from './screens/showPasswordPrompt.js';
@@ -141,7 +143,12 @@ runSandbox(
         blockSource,
         decrypt: decryptIfNeeded,
         storeArchive: files =>
-          storeArchiveInServiceWorker({ container: appWorker.container, files, pagePath: window.location.pathname }),
+          storeArchiveInServiceWorker({
+            container: appWorker.container,
+            inAppBrowser: isInAppBrowser(navigator),
+            files,
+            pagePath: window.location.pathname,
+          }),
         prepareHtml: injectCheckerIfEnabled,
         write: writeProductPage,
         measureSinceStart,
@@ -155,6 +162,13 @@ runSandbox(
         // A page off its app origin was framed by an unknown embedder, so it opens dot.li apart.
         window.open(hostUrls.landing, '_blank', 'noopener');
       },
+    },
+    copyLink: () => {
+      void copyAppLink({
+        url: hostUrls.app,
+        clipboard: 'clipboard' in navigator ? navigator.clipboard : undefined,
+        notify: showNotification,
+      });
     },
     ui,
     requestContract: () =>

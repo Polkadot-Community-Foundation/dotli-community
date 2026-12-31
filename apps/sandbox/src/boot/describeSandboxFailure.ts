@@ -5,6 +5,7 @@
 
 import { CONTENT_ERRORS } from '@dotli/content';
 import { describeGatewayUnreachable, getErrorMessage, getErrorName } from '@dotli/shared';
+import { InAppBrowserError } from '../kit/errors.js';
 import type { LoadStep } from './loadProduct.js';
 
 /** Each step names the failure wherever it is reported. */
@@ -15,7 +16,8 @@ export type SandboxStep =
 export type LoadDependency = 'smoldot-bitswap' | 'ipfs-gateway';
 
 /** What the visitor can do next after a failure. */
-export type SandboxRecovery = 'retry' | 'landing' | 'reload' | 'open-app' | 'open-landing';
+export type SandboxRecovery =
+  'retry' | 'landing' | 'reload' | 'open-app' | 'open-landing' | 'open-safari' | 'copy-link';
 
 /** The label of the action each recovery offers. */
 export const RECOVERY_LABELS = {
@@ -24,6 +26,8 @@ export const RECOVERY_LABELS = {
   reload: 'Reload',
   'open-app': 'Open in dot.li',
   'open-landing': 'Go to dot.li',
+  'open-safari': 'Open in browser',
+  'copy-link': 'Copy link',
 } satisfies Record<SandboxRecovery, string>;
 
 /** A way the run failed, with the facts its wording needs. */
@@ -72,6 +76,9 @@ export function getFailureRecovery(failure: SandboxFailure): SandboxRecovery {
     case 'retryLimit':
       return 'reload';
     case 'load':
+      if (failure.error instanceof InAppBrowserError) {
+        return 'open-safari';
+      }
       // A retry reads the same archive, so a missing start page sends the visitor on.
       return failure.step === 'archive_index' ? 'landing' : 'retry';
   }
@@ -107,6 +114,12 @@ export function describeSandboxFailure(
       };
     case 'load': {
       const { error, dependency } = failure;
+      if (error instanceof InAppBrowserError) {
+        return {
+          title: 'Open this app in your main browser',
+          message: "The browser you're using can't run this app. This may happen when a link opens inside another app.",
+        };
+      }
       // An unreachable gateway names a host the visitor can check, so it gets visitor copy.
       const message =
         dependency === 'ipfs-gateway' && getErrorName(error) === CONTENT_ERRORS.GATEWAY_UNREACHABLE

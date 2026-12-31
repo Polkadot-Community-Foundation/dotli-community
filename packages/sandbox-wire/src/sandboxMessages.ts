@@ -67,10 +67,10 @@ export type SandboxContractMessage = {
   v?: string;
 };
 
-/** The sandbox asks the host to move its page: to the landing, or reload it. */
+/** The sandbox asks the host to move its page: to the landing, to a reload, or to Safari from an in-app browser. */
 export type SandboxNavigateMessage = {
   type: 'dotli:sandbox-navigate';
-  to: 'landing' | 'reload';
+  to: 'landing' | 'reload' | 'safari';
 };
 
 export type BitswapGetMessage = {
@@ -179,7 +179,7 @@ export function parseSandboxToHostMessage(data: unknown): SandboxToHostMessage |
       return { type: 'dotli:sandbox-contract-request' };
     case 'dotli:sandbox-navigate': {
       const { to } = record;
-      return to === 'landing' || to === 'reload' ? { type: 'dotli:sandbox-navigate', to } : null;
+      return to === 'landing' || to === 'reload' || to === 'safari' ? { type: 'dotli:sandbox-navigate', to } : null;
     }
     case 'dotli:bitswap-get': {
       const { id, cid, frame } = record;

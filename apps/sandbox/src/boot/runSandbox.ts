@@ -26,7 +26,7 @@ import {
 import type { LoadInput, LoadOutcome, LoadStep, SandboxParams } from './loadProduct.js';
 import { readSandboxFraming, type SandboxFraming, type SandboxPage } from './readSandboxFraming.js';
 import { appRunMetric } from '../kit/appRunMetric.js';
-import { DecryptionCancelledError } from '../kit/errors.js';
+import { DecryptionCancelledError, InAppBrowserError } from '../kit/errors.js';
 
 const report = createReporter({ flow: 'content' });
 
@@ -49,6 +49,8 @@ export type RunSandboxDeps = {
   hostMessages: Pick<HostMessages, 'notifyLoadingDone' | 'askNavigate'>;
   /** Takes the visitor to dot.li from a sandbox no dot.li host frames: the app in this tab, or the landing in a new one. */
   tab: { openApp: () => void; openLanding: () => void };
+  /** Copies the product's address, for the visitor to open in another browser. */
+  copyLink: () => void;
   /** Shows a failure, with the action that recovers from it, and that a retry started. */
   ui: Pick<SandboxUi, 'showError' | 'showRetryScreen'>;
   /** Asks the host for the contract and resolves with its reply, or rejects once the handshake deadline passed. */
@@ -317,6 +319,10 @@ export function runSandbox(page: SandboxPage, deps: RunSandboxDeps) {
           report.expected(effect.error, { step: effect.step, metric: appRunMetric, reason: 'decrypt_cancelled' });
           return;
         }
+        if (effect.error instanceof InAppBrowserError) {
+          report.expected(effect.error, { step: effect.step, metric: appRunMetric, reason: 'in_app_browser' });
+          return;
+        }
         report.capture(effect.error, {
           step: effect.step,
           tags: { surface: 'sandbox_main', dependency: effect.dependency, attempt: String(effect.attempt) },
@@ -334,7 +340,12 @@ export function runSandbox(page: SandboxPage, deps: RunSandboxDeps) {
     try {
       deps.hostMessages.notifyLoadingDone({ outcome: 'failed', failedStep: step });
       const { title, message } = describeSandboxFailure(failure, deps);
-      deps.ui.showError(title, message, { action: buildAction(getFailureRecovery(failure), retry, step) });
+      const recovery = getFailureRecovery(failure);
+      deps.ui.showError(title, message, {
+        action: buildAction(recovery, retry, step),
+        // An in-app browser can ignore the ask for Safari unseen, so the link stays on offer beside it.
+        backup: recovery === 'open-safari' ? buildAction('copy-link', retry, step) : undefined,
+      });
     } catch (error) {
       report.defect(error, {
         step: 'failure_show',
@@ -395,6 +406,14 @@ export function runSandbox(page: SandboxPage, deps: RunSandboxDeps) {
       case 'open-landing':
         return () => {
           deps.tab.openLanding();
+        };
+      case 'open-safari':
+        return () => {
+          deps.hostMessages.askNavigate('safari');
+        };
+      case 'copy-link':
+        return () => {
+          deps.copyLink();
         };
     }
   }
