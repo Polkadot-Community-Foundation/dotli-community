@@ -1,0 +1,163 @@
+# ${DOMAIN} behind its load balancer: the whole nginx configuration of the site's release image
+# (docker/site.Dockerfile), rendered at image build with envsubst for ${DOMAIN} alone. Keep in sync
+# with nginx.conf.template by hand. Differs only where the load balancer takes over: it ends TLS and
+# redirects plain HTTP, sets no-SNI and unknown-host answers, and allows GET and HEAD only, so this
+# listens for plain HTTP on 8080 and has no rate limiting, Sentry tunnel or certificates. The
+# Strict-Transport-Security header of dotli-ssl.conf is set per server as there.
+#   ${DOMAIN}         host build, and the protocol build under /p/
+#   *.${DOMAIN}       host build
+#   *.app.${DOMAIN}   app build
+
+worker_processes auto;
+pid /tmp/nginx.pid;
+error_log stderr warn;
+
+# Each connection the load balancer keeps open (up to 620 s, below) holds one per worker; a worker
+# that runs out logs "worker_connections are not enough" and refuses new ones.
+worker_rlimit_nofile 16384;
+
+events {
+    worker_connections 8192;
+}
+
+http {
+    # The root file system is read-only; /tmp is the container's only writable path.
+    client_body_temp_path /tmp/client_temp;
+    proxy_temp_path       /tmp/proxy_temp;
+    fastcgi_temp_path     /tmp/fastcgi_temp;
+    uwsgi_temp_path       /tmp/uwsgi_temp;
+    scgi_temp_path        /tmp/scgi_temp;
+
+    # The load balancer's request log holds every request with its client; nginx's would add only
+    # its health checks.
+    access_log off;
+    server_tokens off;
+    sendfile on;
+    tcp_nopush on;
+
+    # Longer than the load balancer's 600 s keep-alive towards its backends, so that nginx never
+    # closes a connection the load balancer is about to reuse.
+    keepalive_timeout 620s;
+    keepalive_requests 10000;
+
+    # The client's scheme and port are the load balancer's: a redirect names the path only.
+    absolute_redirect off;
+
+    gzip_vary on;
+
+    # The types static-site-plan.sh checks the build against: nginx 1.24's mime.types for these
+    # extensions and application/octet-stream for any other, as the VM served them.
+    types {
+        text/html               html;
+        application/javascript  js mjs;
+        application/json        json;
+        text/css                css;
+        image/svg+xml           svg;
+        image/png               png;
+        image/jpeg              jpg jpeg;
+        image/webp              webp;
+        image/x-icon            ico;
+        font/woff2              woff2;
+        font/woff               woff;
+        application/wasm        wasm;
+        text/plain              txt;
+    }
+    default_type application/octet-stream;
+
+    # A Host that names none of the site's names; only health checks or a misrouted request.
+    server {
+        listen 8080 default_server;
+        server_name _;
+        return 404;
+    }
+
+    server {
+        listen 8080;
+        server_name ${DOMAIN};
+
+        root /srv/dotli/host;
+        index index.html;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        # Reaches only the locations with no add_header of their own, such as the landing page and the shell.
+        include /etc/nginx/snippets/dotli-headers-host.conf;
+        include /etc/nginx/snippets/dotli-precompressed.conf;
+
+        set $csp_ancestors "${DOMAIN} *.${DOMAIN} *.app.${DOMAIN} revx.dev stg.revx.dev http://localhost:*";
+        set $protocol_root "/srv/dotli/protocol";
+        include /etc/nginx/snippets/dotli-protocol-frame.conf;
+        include /etc/nginx/snippets/dotli-session-page.conf;
+        include /etc/nginx/snippets/dotli-session-file.conf;
+        include /etc/nginx/snippets/dotli-site-well-known.conf;
+
+        # The landing page. Every other path gets the shell, which opens the product `/<label>` names and sends a URL with no
+        # product back here.
+        location = / {
+            try_files /landing.html =404;
+        }
+
+        # Revalidated on each load, so a reload never runs a stale shell that names removed chunks.
+        location = /__preview {
+            expires -1;
+            set $csp_ancestors "revx.dev stg.revx.dev http://localhost:*";
+            include /etc/nginx/snippets/dotli-headers-iframeable.conf;
+            try_files /index.html =404;
+        }
+
+        # The host's chunks and workers, which carry COEP so the cross-origin isolated /__preview page can start them.
+        include /etc/nginx/snippets/dotli-assets-preview.conf;
+
+        include /etc/nginx/snippets/dotli-host-version.conf;
+
+        # Revalidated on each load, so a reload never runs a stale shell that names removed chunks.
+        location / {
+            expires -1;
+            try_files $uri $uri/ /index.html;
+        }
+    }
+
+    server {
+        listen 8080;
+        server_name *.app.${DOMAIN};
+
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        set $csp_ancestors "${DOMAIN} *.${DOMAIN} *.app.${DOMAIN}";
+        include /etc/nginx/snippets/dotli-headers-iframeable.conf;
+        include /etc/nginx/snippets/dotli-precompressed.conf;
+
+        root /srv/dotli/app;
+        index index.html;
+
+        include /etc/nginx/snippets/dotli-assets-iframeable.conf;
+        include /etc/nginx/snippets/dotli-sw-app.conf;
+
+        include /etc/nginx/snippets/dotli-host-version.conf;
+
+        location / {
+            try_files $uri /index.html;
+        }
+    }
+
+    server {
+        listen 8080;
+        server_name *.${DOMAIN};
+
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        include /etc/nginx/snippets/dotli-headers-host.conf;
+        include /etc/nginx/snippets/dotli-precompressed.conf;
+
+        root /srv/dotli/host;
+
+        include /etc/nginx/snippets/dotli-assets-host.conf;
+        include /etc/nginx/snippets/dotli-sw-host.conf;
+        include /etc/nginx/snippets/dotli-session-file.conf;
+        include /etc/nginx/snippets/dotli-site-well-known.conf;
+
+        include /etc/nginx/snippets/dotli-host-version.conf;
+
+        # Revalidated on each load, so a reload never runs a stale shell that names removed chunks.
+        location / {
+            expires -1;
+            try_files $uri /index.html;
+        }
+    }
+}
