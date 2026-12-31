@@ -14,7 +14,7 @@ import type { LoadInput, LoadOutcome } from './loadProduct.js';
 import type { SandboxPage } from './readSandboxFraming.js';
 import type { SandboxAction } from '../screens/createSandboxUi.js';
 import type { SandboxStep } from './describeSandboxFailure.js';
-import { DecryptionCancelledError } from '../kit/errors.js';
+import { DecryptionCancelledError, InAppBrowserError, SANDBOX_ERRORS } from '../kit/errors.js';
 import { runSandbox, type RunSandboxDeps } from './runSandbox.js';
 
 type Failure = {
@@ -22,6 +22,7 @@ type Failure = {
   title: string;
   message: string;
   action: SandboxAction | undefined;
+  backup?: SandboxAction | undefined;
 };
 
 type Run = ReturnType<typeof runSandbox>;
@@ -119,11 +120,14 @@ function createHarness(outcomes: LoadOutcome[], { contract, askNavigate }: Harne
         events.push('open landing');
       },
     },
+    copyLink: () => {
+      events.push('copy link');
+    },
     ui: {
-      showError(title, message, { action } = {}) {
+      showError(title, message, { action, backup } = {}) {
         const shown = failures.at(-1);
         if (shown !== undefined) {
-          Object.assign(shown, { title, message, action });
+          Object.assign(shown, { title, message, action, backup });
         }
       },
       showRetryScreen: () => {
@@ -389,6 +393,45 @@ describe('runSandbox load failures', () => {
     expect(expected).toMatchObject([{ step: 'decrypt' }]);
   });
 
+  it('As a visitor in an in-app browser without service workers, I am told to open the app in another browser, and the operator sees it counted as expected', async () => {
+    // Given a multi-file product the browser cannot serve
+    const sandbox = createHarness([{ outcome: 'failed', step: 'sw_store', error: new InAppBrowserError() }]);
+
+    // When
+    await sandbox.start(toFramedPage(createSandboxUrl())).await();
+
+    // Then
+    expect(sandbox.failures).toMatchObject([
+      {
+        title: 'Open this app in your main browser',
+        action: { label: 'Open in browser' },
+        backup: { label: 'Copy link' },
+      },
+    ]);
+    expect(captured).toEqual([]);
+    expect(expected).toMatchObject([{ step: 'sw_store' }]);
+  });
+
+  it.each<[string, Extract<LoadOutcome, { outcome: 'failed' }>]>([
+    ['content cannot be fetched', { outcome: 'failed', step: 'content_fetch', error: new Error('not found') }],
+    [
+      'service worker did not take control',
+      { outcome: 'failed', step: 'sw_store', error: new Error(SANDBOX_ERRORS.SW_NOT_CONTROLLING) },
+    ],
+  ])(
+    'As a visitor whose %s, I see the load failure with a retry and am not sent to another browser',
+    async (_label, outcome) => {
+      // Given
+      const sandbox = createHarness([outcome]);
+
+      // When
+      await sandbox.start(toFramedPage(createSandboxUrl())).await();
+
+      // Then
+      expect(sandbox.failures).toMatchObject([{ title: 'Failed to load content', action: { label: 'Retry' } }]);
+    },
+  );
+
   it('As a visitor leaving mid-load, I tear the frame down and the load shows and reports nothing', async () => {
     // Given
     const sandbox = createHarness([{ outcome: 'torn_down' }]);
@@ -521,6 +564,14 @@ describe('runSandbox failure actions', () => {
       loads: 0,
     },
     {
+      cause: 'a browser that cannot serve the product',
+      page: toFramedPage(createSandboxUrl()),
+      outcomes: [{ outcome: 'failed', step: 'sw_store', error: new InAppBrowserError() }],
+      goal: 'the host is asked for Safari and nothing loads again',
+      event: 'navigate safari',
+      loads: 1,
+    },
+    {
       cause: 'the sandbox URL opened as the page',
       page: { href: createSandboxUrl(), framed: false },
       outcomes: [],
@@ -538,6 +589,18 @@ describe('runSandbox failure actions', () => {
 
     // Then
     expect({ event: sandbox.events.at(-1), loads: sandbox.loads.length }).toEqual({ event, loads });
+  });
+
+  it('As a visitor whose in-app browser ignores the ask for Safari, I press the backup and the link is copied', async () => {
+    // Given
+    const sandbox = createHarness([{ outcome: 'failed', step: 'sw_store', error: new InAppBrowserError() }]);
+    await sandbox.start(toFramedPage(createSandboxUrl())).await();
+
+    // When
+    sandbox.failures[0]?.backup?.onClick();
+
+    // Then
+    expect(sandbox.events.at(-1)).toBe('copy link');
   });
 
   it('As a visitor whose failure action throws, I keep the failure on screen, and the operator sees the throw', async () => {

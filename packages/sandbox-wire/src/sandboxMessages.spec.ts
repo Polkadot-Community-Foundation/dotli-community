@@ -26,6 +26,7 @@ const SANDBOX_SENDS: [string, SandboxToHostMessage][] = [
   ['a contract request', { type: 'dotli:sandbox-contract-request' }],
   ['a navigate to the landing', { type: 'dotli:sandbox-navigate', to: 'landing' }],
   ['a navigate to reload', { type: 'dotli:sandbox-navigate', to: 'reload' }],
+  ['a navigate to Safari', { type: 'dotli:sandbox-navigate', to: 'safari' }],
   ['a block request', { type: 'dotli:bitswap-get', id: 'bitswap-1-1', cid: 'bafyX', frame: 'f-1' }],
   ['a teardown abort', { type: 'dotli:bitswap-abort', ids: ['bitswap-1-1'], frame: 'f-1' }],
 ];
