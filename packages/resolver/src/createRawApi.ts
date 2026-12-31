@@ -20,7 +20,7 @@ import {
 } from '@dotli/shared';
 import { ApiStoppedError } from './apiStoppedError.js';
 import { readWithRetry } from './readWithRetry.js';
-import { decodeTrieId, getAccountInfoKey, getChildSlotKey } from './reviveStorageKeys.js';
+import { decodeTrieId, getAccountInfoKeys, getChildSlotKey } from './reviveStorageKeys.js';
 
 const report = createReporter({ flow: 'resolve' });
 
@@ -368,7 +368,12 @@ export function createRawApi({ client, now = () => performance.now() }: Params):
     keys: readonly string[],
     childTrie: string | null,
   ): Promise<(string | null)[]> {
-    const settled = await Promise.allSettled(keys.map(key => readStorage(hash, key, childTrie)));
+    return settleAll(keys.map(key => readStorage(hash, key, childTrie)));
+  }
+
+  /** Each read's value once every read settled, or the first failure in order. */
+  async function settleAll<T>(reads: readonly Promise<T>[]): Promise<T[]> {
+    const settled = await Promise.allSettled(reads);
     return settled.map(result => {
       if (result.status === 'rejected') {
         throw result.reason;
@@ -378,7 +383,9 @@ export function createRawApi({ client, now = () => performance.now() }: Params):
   }
 
   async function resolveTrieId(contractAddress: string, atHash: string): Promise<Uint8Array | null> {
-    const accountInfoHex = await readStorage(atHash, getAccountInfoKey(contractAddress), null);
+    const [hashedKey, identityKey] = getAccountInfoKeys(contractAddress);
+    const accountInfoHex =
+      (await readStorage(atHash, hashedKey, null)) ?? (await readStorage(atHash, identityKey, null));
     return accountInfoHex === null ? null : decodeTrieId(accountInfoHex);
   }
 
@@ -410,13 +417,8 @@ export function createRawApi({ client, now = () => performance.now() }: Params):
       return valueHex === null ? null : fromHex(valueHex);
     },
     async resolveTrieIds(contractAddresses, atHash) {
-      const accountInfos = await readStorageValues(atHash, contractAddresses.map(getAccountInfoKey), null);
-      return new Map(
-        contractAddresses.map((address, index) => {
-          const accountInfoHex = accountInfos[index] ?? null;
-          return [address, accountInfoHex === null ? null : decodeTrieId(accountInfoHex)];
-        }),
-      );
+      const trieIds = await settleAll(contractAddresses.map(address => resolveTrieId(address, atHash)));
+      return new Map(contractAddresses.map((address, index) => [address, trieIds[index] ?? null]));
     },
     async readSlots(contractAddress, slotKeys, { atHash, trieId }) {
       const trie = trieId ?? (await resolveTrieId(contractAddress, atHash));

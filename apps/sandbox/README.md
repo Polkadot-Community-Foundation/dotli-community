@@ -34,6 +34,9 @@ The page entry composes the source, which is grouped by runtime responsibility:
 - **Full reset:** the first load purges what an earlier product left, so a fresh worker starts clean.
 - **Lazy UI:** the sandbox's own UI is one chunk, loaded only when needed. A failed chunk load falls back to a static
   Reload message.
+- **In-app browser:** an archive needs a service worker, which another app's browser on iOS can lack. The visitor is
+  then asked to open the app in a full browser. The host asks for Safari, and the link to copy backs it up, since an
+  in-app browser can ignore that. A full browser never shows this. A single page still loads in both.
 - **Checker:** a module inlined as a classic script, so it runs before any product script. A normal build drops it.
 
 ### Service worker
