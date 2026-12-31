@@ -41,7 +41,6 @@ env:
   # The Node major of the VM's on-box build (Makefile, NODE_MAJOR).
   NODE_VERSION: '24.22.3'
   VITE_NETWORKS: pcf-devnet
-  VITE_DESKTOP_DOWNLOAD_URL: https://github.com/Polkadot-Community-Foundation/polkadot-desktop-community/releases/latest
 
 jobs:
   build:
