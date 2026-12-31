@@ -145,7 +145,13 @@ runSandbox(
         storeArchive: files =>
           storeArchiveInServiceWorker({
             container: appWorker.container,
-            inAppBrowser: isInAppBrowser(navigator),
+            inAppBrowser: isInAppBrowser({
+              userAgent: navigator.userAgent,
+              maxTouchPoints: navigator.maxTouchPoints,
+              secureContext: window.isSecureContext,
+              hasServiceWorkers: 'serviceWorker' in navigator,
+              hasFileReader: 'FileReader' in window,
+            }),
             files,
             pagePath: window.location.pathname,
           }),
