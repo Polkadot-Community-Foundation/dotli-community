@@ -68,16 +68,16 @@ export function createNotifier({ toasts, attended, system, page, timers = realTi
   /**
    * Shows a toast, and a system notification too while the page is not attended. Without the system's permission the
    * toast waits in the page until closed. The permission is the caller's to ask for. The label is the system
-   * notification's title. Trims the text and cuts it to 200 characters, drops a notification whose text is blank, and
-   * drops a link that is not http or https.
+   * notification's title. Trims the text and cuts it to 200 characters, drops a notification whose text is given but
+   * blank, and drops a link that is not http or https.
    */
   function notify({
     browserNotification = true,
     dismissMs = NOTIFICATION_DISMISS_MS,
     ...shown
   }: NotificationParams): void {
-    const text = shown.text.trim().slice(0, 200);
-    if (!text) {
+    const text = shown.text?.trim().slice(0, 200);
+    if (text === '') {
       return;
     }
     const notice = { ...shown, text, deeplink: validateDeeplink(shown.deeplink) };
@@ -128,7 +128,7 @@ function fireBrowserNotification({
 }: FireBrowserNotificationParams): boolean {
   let notification: Notification;
   try {
-    notification = new SystemNotification(label, { body: text });
+    notification = new SystemNotification(label, text === undefined ? {} : { body: text });
   } catch (error) {
     report.expected(error, { step: 'system_notification', metric: systemNotificationMetric });
     return false;

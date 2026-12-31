@@ -10,6 +10,15 @@ export const SANDBOX_ERRORS = {
   SW_NOT_CONTROLLING: 'No service worker controls the page, so the archive cannot be served',
 } as const;
 
+/** Another app's browser has no service workers, so no retry in it can serve an archive, and a full browser can. */
+export class InAppBrowserError extends Error {
+  override name = 'InAppBrowserError';
+
+  constructor() {
+    super('This in-app browser has no service workers, so the archive cannot be served');
+  }
+}
+
 /** The visitor closed the password prompt without a password, which is their choice, not a defect. */
 export class DecryptionCancelledError extends Error {
   override name = 'DecryptionCancelledError';
