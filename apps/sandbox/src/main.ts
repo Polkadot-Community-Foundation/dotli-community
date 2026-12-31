@@ -13,6 +13,7 @@ import { m, setResolutionId } from '@dotli/metrics';
 import { getEndpointHost } from '@dotli/shared';
 
 import { createDecryptIfNeeded } from './archive/createDecryptIfNeeded.js';
+import { getServiceWorkerContainer } from './kit/getServiceWorkerContainer.js';
 import { isInAppBrowser } from './kit/isInAppBrowser.js';
 import { SANDBOX_TIMEOUTS } from './kit/timeouts.js';
 import { createReloadOffer, listenForChunkFailures, showNotification, toasts } from '@dotli/ui';
@@ -53,7 +54,7 @@ const ui = createSandboxUi({
 const STARTED_AT = performance.now();
 
 const appWorker: AppServiceWorker = {
-  container: 'serviceWorker' in navigator ? navigator.serviceWorker : null,
+  container: getServiceWorkerContainer(window),
   version: import.meta.env.VITE_COMMIT_SHA,
   offerReload: offerReloadNotice,
 };
@@ -145,7 +146,13 @@ runSandbox(
         storeArchive: files =>
           storeArchiveInServiceWorker({
             container: appWorker.container,
-            inAppBrowser: isInAppBrowser(navigator),
+            inAppBrowser: isInAppBrowser({
+              vendor: navigator.vendor,
+              maxTouchPoints: navigator.maxTouchPoints,
+              secureContext: window.isSecureContext,
+              hasServiceWorkers: appWorker.container !== null,
+              hasFileReader: 'FileReader' in window,
+            }),
             files,
             pagePath: window.location.pathname,
           }),
