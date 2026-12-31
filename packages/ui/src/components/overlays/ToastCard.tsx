@@ -66,19 +66,21 @@ export function ToastCard(props: ToastCardProps): JSX.Element {
         <span class={s['title']} data-testid="notif-title">
           {props.entry.label}
         </span>
-        <Show
-          when={props.entry.deeplink}
-          fallback={
-            <span class={s['body']} data-testid="notif-body">
-              {props.entry.text}
-            </span>
-          }
-        >
-          {href => (
-            <a class={s['body']} data-testid="notif-body" href={href()} target="_blank" rel="noopener">
-              {props.entry.text}
-            </a>
-          )}
+        <Show when={props.entry.text}>
+          <Show
+            when={props.entry.deeplink}
+            fallback={
+              <span class={s['body']} data-testid="notif-body">
+                {props.entry.text}
+              </span>
+            }
+          >
+            {href => (
+              <a class={s['body']} data-testid="notif-body" href={href()} target="_blank" rel="noopener">
+                {props.entry.text}
+              </a>
+            )}
+          </Show>
         </Show>
       </div>
       <Show when={props.entry.action}>

@@ -40,7 +40,10 @@ export function createHostMessages({ parent, timers = realTimers }: Params) {
      * whether the panel is open. Throws what posting to the host throws.
      */
     reportDebug,
-    /** Asks the host to move its page: to the landing, or reload it. Throws what posting to the host throws. */
+    /**
+     * Asks the host to move its page: to the landing, to a reload, or to Safari. Throws what posting to the host
+     * throws.
+     */
     askNavigate,
   };
 
