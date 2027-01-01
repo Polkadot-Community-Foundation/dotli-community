@@ -17,6 +17,53 @@ import s from './index.module.css';
 <html lang="en" class={s['page']}>
   <head>
     <PageHead />
+    {/*
+      While a release goes live, one server can answer with this page before another has its scripts. The page would then
+      stay on its first paint, so it reloads, at most five times and with a longer wait each time, and then says so.
+      Inline, since a script of its own could be the missing one, and ahead of every script and preload it watches. The
+      count is kept in the history entry, which a reload keeps and a new visit does not.
+    */}
+    <script is:inline>
+      (() => {
+        let failed = false;
+        function watch({ target }) {
+          failed ||= target instanceof HTMLScriptElement || target.rel === 'modulepreload';
+        }
+        function keepCount(bootReloads) {
+          history.replaceState({ ...history.state, bootReloads }, '');
+        }
+        addEventListener('error', watch, true);
+        addEventListener('load', () => {
+          removeEventListener('error', watch, true);
+          const reloads = history.state?.bootReloads ?? 0;
+          if (!failed) {
+            if (reloads > 0) {
+              keepCount(0);
+            }
+            return;
+          }
+          // Judged after the wait, so a page that works without the missing script, or is only slow, is left alone.
+          setTimeout(
+            () => {
+              // Astro takes `ssr` off an island once it runs, and only the loading screen's own island can end it.
+              const stuck =
+                performance.getEntriesByName('dotli:main:start').length === 0 ||
+                document.querySelector('astro-island[component-export="LoadingScreenIsland"][ssr]') !== null;
+              if (stuck && reloads < 5) {
+                keepCount(reloads + 1);
+                location.reload();
+                return;
+              }
+              keepCount(0);
+              if (stuck) {
+                document.body.textContent = "This page couldn't load. Check your connection, then reload the page.";
+              }
+            },
+            500 * 2 ** Math.min(reloads, 4),
+          );
+        });
+      })();
+    </script>
   </head>
   <body class={s['page']} data-host>
     <Topbar />
