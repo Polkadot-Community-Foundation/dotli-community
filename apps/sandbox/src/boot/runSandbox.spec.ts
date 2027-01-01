@@ -22,7 +22,6 @@ type Failure = {
   title: string;
   message: string;
   action: SandboxAction | undefined;
-  backup?: SandboxAction | undefined;
 };
 
 type Run = ReturnType<typeof runSandbox>;
@@ -124,10 +123,10 @@ function createHarness(outcomes: LoadOutcome[], { contract, askNavigate }: Harne
       events.push('copy link');
     },
     ui: {
-      showError(title, message, { action, backup } = {}) {
+      showError(title, message, { action } = {}) {
         const shown = failures.at(-1);
         if (shown !== undefined) {
-          Object.assign(shown, { title, message, action, backup });
+          Object.assign(shown, { title, message, action });
         }
       },
       showRetryScreen: () => {
@@ -402,11 +401,7 @@ describe('runSandbox load failures', () => {
 
     // Then
     expect(sandbox.failures).toMatchObject([
-      {
-        title: 'Open this app in your main browser',
-        action: { label: 'Open in browser' },
-        backup: { label: 'Copy link' },
-      },
+      { title: 'Open this app in your main browser', action: { label: 'Copy link' } },
     ]);
     expect(captured).toEqual([]);
     expect(expected).toMatchObject([{ step: 'sw_store' }]);
@@ -567,8 +562,8 @@ describe('runSandbox failure actions', () => {
       cause: 'a browser that cannot serve the product',
       page: toFramedPage(createSandboxUrl()),
       outcomes: [{ outcome: 'failed', step: 'sw_store', error: new InAppBrowserError() }],
-      goal: 'the host is asked for Safari and nothing loads again',
-      event: 'navigate safari',
+      goal: 'the link is copied and nothing loads again',
+      event: 'copy link',
       loads: 1,
     },
     {
@@ -589,18 +584,6 @@ describe('runSandbox failure actions', () => {
 
     // Then
     expect({ event: sandbox.events.at(-1), loads: sandbox.loads.length }).toEqual({ event, loads });
-  });
-
-  it('As a visitor whose in-app browser ignores the ask for Safari, I press the backup and the link is copied', async () => {
-    // Given
-    const sandbox = createHarness([{ outcome: 'failed', step: 'sw_store', error: new InAppBrowserError() }]);
-    await sandbox.start(toFramedPage(createSandboxUrl())).await();
-
-    // When
-    sandbox.failures[0]?.backup?.onClick();
-
-    // Then
-    expect(sandbox.events.at(-1)).toBe('copy link');
   });
 
   it('As a visitor whose failure action throws, I keep the failure on screen, and the operator sees the throw', async () => {

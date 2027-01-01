@@ -10,12 +10,12 @@ import { appRunMetric } from '../kit/appRunMetric.js';
 const report = createReporter({ flow: 'content' });
 
 type Params = {
-  /** The product's address on the host. */
+  /** The product's address on the host, as the visitor opened it. */
   url: string;
   /** `undefined` in a browser, or on an origin, without clipboard access. */
   clipboard: Pick<Clipboard, 'writeText'> | undefined;
   /** Tells the visitor how the copy went. */
-  notify: (notice: { label: string; text?: string; dismissMs?: number }) => void;
+  notify: (notice: { label: string; text: string; dismissMs?: number }) => void;
 };
 
 /**
@@ -39,5 +39,5 @@ export async function copyAppLink({ url, clipboard, notify }: Params): Promise<v
     notify({ label: "Couldn't copy the link", text: url, dismissMs: 0 });
     return;
   }
-  notify({ label: 'Link copied' });
+  notify({ label: 'Link copied', text: url });
 }
