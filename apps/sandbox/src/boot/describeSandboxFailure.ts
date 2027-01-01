@@ -16,8 +16,7 @@ export type SandboxStep =
 export type LoadDependency = 'smoldot-bitswap' | 'ipfs-gateway';
 
 /** What the visitor can do next after a failure. */
-export type SandboxRecovery =
-  'retry' | 'landing' | 'reload' | 'open-app' | 'open-landing' | 'open-safari' | 'copy-link';
+export type SandboxRecovery = 'retry' | 'landing' | 'reload' | 'open-app' | 'open-landing' | 'copy-link';
 
 /** The label of the action each recovery offers. */
 export const RECOVERY_LABELS = {
@@ -26,7 +25,6 @@ export const RECOVERY_LABELS = {
   reload: 'Reload',
   'open-app': 'Open in dot.li',
   'open-landing': 'Go to dot.li',
-  'open-safari': 'Open in browser',
   'copy-link': 'Copy link',
 } satisfies Record<SandboxRecovery, string>;
 
@@ -77,7 +75,7 @@ export function getFailureRecovery(failure: SandboxFailure): SandboxRecovery {
       return 'reload';
     case 'load':
       if (failure.error instanceof InAppBrowserError) {
-        return 'open-safari';
+        return 'copy-link';
       }
       // A retry reads the same archive, so a missing start page sends the visitor on.
       return failure.step === 'archive_index' ? 'landing' : 'retry';

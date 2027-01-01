@@ -168,7 +168,6 @@ function createHarness({
     location: () => pageLocation,
     reload: vi.fn(),
     goHome: vi.fn(),
-    openInSafari: vi.fn(),
   };
   const frame = createProductFrame({
     core: fakes.core,
@@ -1175,12 +1174,11 @@ describe('product frame contract', () => {
 
 describe('product frame navigates the page', () => {
   it.each([
-    { to: 'landing', called: 'goHome', others: ['reload', 'openInSafari'] },
-    { to: 'reload', called: 'reload', others: ['goHome', 'openInSafari'] },
-    { to: 'safari', called: 'openInSafari', others: ['goHome', 'reload'] },
+    { to: 'landing', called: 'goHome', other: 'reload' },
+    { to: 'reload', called: 'reload', other: 'goHome' },
   ] as const)(
     'As a visitor on a broken app, I pick $to in its frame and the page does it',
-    async ({ to, called, others }) => {
+    async ({ to, called, other }) => {
       // Given a product on screen
       const fakes = createHarness();
       await fakes.settle(buildSubdomainProduct('broken'), 0);
@@ -1190,9 +1188,7 @@ describe('product frame navigates the page', () => {
 
       // Then the page does what was asked and nothing else
       expect(fakes.page[called]).toHaveBeenCalledOnce();
-      for (const other of others) {
-        expect(fakes.page[other]).not.toHaveBeenCalled();
-      }
+      expect(fakes.page[other]).not.toHaveBeenCalled();
     },
   );
 

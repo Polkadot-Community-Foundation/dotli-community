@@ -33,7 +33,6 @@ import type { PermissionsChange } from '../../permissions/index.js';
 import type { ShowNotification } from '@dotli/ui';
 import type { ProductFacts } from '../resolve/getProductFacts.js';
 import { openLanding } from '../../../kit/getLandingUrl.js';
-import { openInSafari } from '../../../kit/openInSafari.js';
 import { markAndReload } from '../../../kit/createContinuation.js';
 
 const walletReport = createReporter({ flow: 'wallet' });
@@ -133,8 +132,6 @@ export type ProductFramePage = {
   reload: () => void;
   /** Opens the landing page. */
   goHome: () => void;
-  /** Opens the host page in Safari from an in-app browser, only right after a tap. */
-  openInSafari: () => void;
 };
 
 export type ProductFrame = ReturnType<typeof createProductFrame>;
@@ -278,12 +275,6 @@ const BROWSER_PAGE: ProductFramePage = {
     markAndReload('reload_button');
   },
   goHome: openLanding,
-  openInSafari: () => {
-    openInSafari({
-      location: window.location,
-      userActivation: 'userActivation' in navigator ? navigator.userActivation : undefined,
-    });
-  },
 };
 
 /** Builds the frame that shows the product. */
@@ -721,9 +712,6 @@ export function createProductFrame({
         return;
       case 'reload':
         page.reload();
-        return;
-      case 'safari':
-        page.openInSafari();
         return;
     }
   });
