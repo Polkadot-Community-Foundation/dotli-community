@@ -49,7 +49,7 @@ describe('getServiceWorkerContainer', () => {
     };
 
     // When
-    const container = getServiceWorkerContainer({ navigator });
+    const container = getServiceWorkerContainer({ navigator, ServiceWorkerContainer });
 
     // Then
     expect(container).toBeNull();

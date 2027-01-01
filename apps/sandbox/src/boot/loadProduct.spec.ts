@@ -52,6 +52,7 @@ function createParams(overrides: Partial<SandboxParams> = {}): SandboxParams {
     network: 'paseo-next-v2',
     fullReset: false,
     resolutionId: 'flow-1',
+    pageUrl: null,
     ...overrides,
   };
 }

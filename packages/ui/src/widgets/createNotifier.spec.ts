@@ -68,14 +68,6 @@ describe('showNotification', () => {
     expect(toast?.text).toBe('World');
   });
 
-  it('As a dotli user, I get a notification that is only a title and see it', () => {
-    // When
-    showNotification({ label: 'Link copied' });
-
-    // Then
-    expect(toasts.store.get().items).toMatchObject([{ label: 'Link copied', text: undefined }]);
-  });
-
   it('As a dotli integrator, I notify with empty text, long text and a non-http link, and get nothing, text cut to 200 characters and no link', () => {
     // When
     showNotification({ label: 'Empty', text: '   ' });

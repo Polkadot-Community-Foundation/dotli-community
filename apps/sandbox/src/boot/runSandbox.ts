@@ -340,12 +340,7 @@ export function runSandbox(page: SandboxPage, deps: RunSandboxDeps) {
     try {
       deps.hostMessages.notifyLoadingDone({ outcome: 'failed', failedStep: step });
       const { title, message } = describeSandboxFailure(failure, deps);
-      const recovery = getFailureRecovery(failure);
-      deps.ui.showError(title, message, {
-        action: buildAction(recovery, retry, step),
-        // An in-app browser can ignore the ask for Safari unseen, so the link stays on offer beside it.
-        backup: recovery === 'open-safari' ? buildAction('copy-link', retry, step) : undefined,
-      });
+      deps.ui.showError(title, message, { action: buildAction(getFailureRecovery(failure), retry, step) });
     } catch (error) {
       report.defect(error, {
         step: 'failure_show',
@@ -406,10 +401,6 @@ export function runSandbox(page: SandboxPage, deps: RunSandboxDeps) {
       case 'open-landing':
         return () => {
           deps.tab.openLanding();
-        };
-      case 'open-safari':
-        return () => {
-          deps.hostMessages.askNavigate('safari');
         };
       case 'copy-link':
         return () => {
