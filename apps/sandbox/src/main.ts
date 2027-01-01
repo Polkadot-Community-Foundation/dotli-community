@@ -96,6 +96,11 @@ async function injectCheckerIfEnabled(html: string): Promise<string> {
 // One bridge for the document, so every retry reuses its listeners. Built in `configure`, once the backend is known.
 let blockSource: BitswapBridge['requestBlock'] | null = null;
 
+const hostUrls = getHostUrls(window.location, { baseDomain: BASE_DOMAIN });
+
+// The host's own address once its contract is read, since a subname's sandbox origin holds only a hash of the name.
+let appLink = hostUrls.app;
+
 function configure(params: SandboxParams): void {
   // Said at once, since the sandbox must not stay silent, and the purge before the next progress can take seconds.
   hostMessages.showStatus('Starting the app');
@@ -104,6 +109,7 @@ function configure(params: SandboxParams): void {
     setResolutionId(params.resolutionId);
   }
   setActiveNetwork(params.network);
+  appLink = params.pageUrl ?? hostUrls.app;
   m.setDefaults({ chain_backend: params.backend, network: params.network });
   // The listener lives as long as the sandbox page, so its stop goes unused.
   listenForArchiveFailures(appWorker.container);
@@ -116,8 +122,6 @@ function configure(params: SandboxParams): void {
     }).requestBlock;
   }
 }
-
-const hostUrls = getHostUrls(window.location, { baseDomain: BASE_DOMAIN });
 
 runSandbox(
   { href: window.location.href, framed: window.self !== window.top },
@@ -172,7 +176,7 @@ runSandbox(
     },
     copyLink: () => {
       void copyAppLink({
-        url: hostUrls.app,
+        url: appLink,
         clipboard: 'clipboard' in navigator ? navigator.clipboard : undefined,
         notify: showNotification,
       });

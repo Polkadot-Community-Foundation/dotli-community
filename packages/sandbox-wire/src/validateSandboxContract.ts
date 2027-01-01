@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 // The sandbox cannot read the host's localStorage, so the host delivers every user decision over the contract
-// handshake and the sandbox rejects any value it doesn't recognize instead of defaulting. The telemetry id alone
-// degrades to none. A new required field bumps SANDBOX_SCHEMA_VERSION, so a stale host can't feed a fresh sandbox.
+// handshake and the sandbox rejects any value it doesn't recognize instead of defaulting. Only the telemetry id and
+// the page's address degrade to none. A new required field bumps SANDBOX_SCHEMA_VERSION, so a stale host can't feed a
+// fresh sandbox.
 
 import { BACKEND_FACTS, NETWORK_NAMES, isValidNetwork, parseBackend, type Backend, type Network } from '@dotli/config';
 
@@ -22,6 +23,11 @@ export type SandboxParams = {
   fullReset: boolean;
   /** Telemetry only, so never required: no sandbox should fail to boot over a trace id. */
   resolutionId: string | null;
+  /**
+   * The product's address on the host, for the visitor to open elsewhere. Null from a host that sent none, or no web
+   * address.
+   */
+  pageUrl: string | null;
 };
 
 // A cheap charset gate. The sandbox parses the CID and hash-verifies fetched content against it.
@@ -79,7 +85,13 @@ export function validateSandboxContract(contract: SandboxContractMessage): Sandb
     network,
     fullReset: resetRaw === '1',
     resolutionId,
+    pageUrl: readWebUrl(contract.pageUrl),
   };
+}
+
+/** `value` when it starts as an http or https address, or null. It is only copied and shown as text, so no more is checked. */
+function readWebUrl(value: string | undefined): string | null {
+  return value !== undefined && /^https?:\/\//.test(value) ? value : null;
 }
 
 /** Throws a recoverable `SandboxContractError` naming `field` when the contract lacks it, with `reason` as the host's fault. */
