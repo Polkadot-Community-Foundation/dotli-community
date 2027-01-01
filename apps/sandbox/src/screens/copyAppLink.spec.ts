@@ -25,7 +25,7 @@ describe('copyAppLink', () => {
 
     // Then
     expect(copied).toEqual([URL]);
-    expect(notices).toEqual([{ label: 'Link copied' }]);
+    expect(notices).toEqual([{ label: 'Link copied', text: URL }]);
   });
 
   it.each([

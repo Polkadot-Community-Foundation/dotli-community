@@ -136,24 +136,6 @@ describe('sandbox UI', () => {
     });
   });
 
-  it('As a visitor whose way on can fail unseen, I see the error page with a backup beside it', async () => {
-    // Given
-    const module = createFakeUi();
-    const { ui } = createHarness(() => Promise.resolve(module));
-    const action = { label: 'Open in browser', onClick: vi.fn() };
-    const backup = { label: 'Copy link', onClick: vi.fn() };
-
-    // When
-    ui.showError('Open this app in your main browser', 'It cannot run here', { action, backup });
-    await ui.loadUi();
-
-    // Then
-    expect(module.showError).toHaveBeenCalledWith('Open this app in your main browser', {
-      detail: 'It cannot run here',
-      action: [action, backup],
-    });
-  });
-
   it('As a visitor whose network dropped, I get the failure text and a Reload button when the page UI cannot load', async () => {
     // Given
     const missing = new Error('chunk missing');
