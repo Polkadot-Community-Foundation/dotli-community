@@ -64,6 +64,8 @@ export type SandboxContractMessage = {
   network?: string;
   fullReset?: string;
   resolutionId?: string;
+  /** The host page's address when it built the frame. */
+  pageUrl?: string;
   v?: string;
 };
 
@@ -253,7 +255,7 @@ function parseBitswapResult(data: Record<string, unknown>): BitswapResultMessage
 // Each field rides as the string the host wrote; a non-string is dropped and reads as absent, so an incomplete contract
 // surfaces at `validateSandboxContract` as a recoverable failure, exactly as a URL missing the param once did.
 function parseContract(data: Record<string, unknown>): SandboxContractMessage {
-  const { cid, chainBackend, network, fullReset, resolutionId, v } = data;
+  const { cid, chainBackend, network, fullReset, resolutionId, pageUrl, v } = data;
   return {
     type: 'dotli:sandbox-contract',
     ...(typeof cid === 'string' ? { cid } : {}),
@@ -261,6 +263,7 @@ function parseContract(data: Record<string, unknown>): SandboxContractMessage {
     ...(typeof network === 'string' ? { network } : {}),
     ...(typeof fullReset === 'string' ? { fullReset } : {}),
     ...(typeof resolutionId === 'string' ? { resolutionId } : {}),
+    ...(typeof pageUrl === 'string' ? { pageUrl } : {}),
     ...(typeof v === 'string' ? { v } : {}),
   };
 }

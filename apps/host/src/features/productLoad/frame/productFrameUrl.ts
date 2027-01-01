@@ -45,7 +45,10 @@ export function buildFrameUrl(product: FrameProduct, location: PageLocation): Fr
  * The contract the host writes for a subdomain `product`, each field the string the wire carries. Takes a scheduled
  * sandbox reset, so it runs once per render and feeds the contract reply.
  */
-function buildSandboxContract(product: Extract<FrameProduct, { mode: 'subdomain' }>): SandboxContract {
+function buildSandboxContract(
+  product: Extract<FrameProduct, { mode: 'subdomain' }>,
+  location: PageLocation,
+): SandboxContract {
   const resolutionId = getResolutionId();
   return {
     type: 'dotli:sandbox-contract',
@@ -53,6 +56,7 @@ function buildSandboxContract(product: Extract<FrameProduct, { mode: 'subdomain'
     v: String(SANDBOX_SCHEMA_VERSION),
     chainBackend: getBackend(),
     network: getNetwork(),
+    pageUrl: location.href,
     ...(pendingResets.take('sandbox') ? { fullReset: '1' } : {}),
     ...(resolutionId !== null ? { resolutionId } : {}),
   };
@@ -100,7 +104,7 @@ function buildSandboxUrl(product: Extract<FrameProduct, { mode: 'subdomain' }>, 
   if (url.origin !== origin) {
     throw new Error(ERRORS.CROSS_ORIGIN_APP_URL);
   }
-  const contract = buildSandboxContract(product);
+  const contract = buildSandboxContract(product, location);
   return { url, contract };
 }
 

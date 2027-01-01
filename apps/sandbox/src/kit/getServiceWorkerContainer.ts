@@ -16,8 +16,14 @@ export function getServiceWorkerContainer({
   navigator,
   ServiceWorkerContainer: NativeContainer,
 }: Page): ServiceWorkerContainer | null {
-  if (NativeContainer === undefined || !('serviceWorker' in navigator)) {
+  if (NativeContainer === undefined) {
     return null;
   }
-  return navigator.serviceWorker instanceof NativeContainer ? navigator.serviceWorker : null;
+  try {
+    const container = 'serviceWorker' in navigator ? navigator.serviceWorker : null;
+    return container instanceof NativeContainer ? container : null;
+  } catch {
+    // A frame sandboxed without its own origin throws on the read.
+    return null;
+  }
 }

@@ -109,6 +109,7 @@ describe('sandbox messages', () => {
       network: 'paseo-next-v2',
       fullReset: '1',
       resolutionId: 'r-1',
+      pageUrl: 'https://myapp.dot.li/',
       v: '3',
     };
 

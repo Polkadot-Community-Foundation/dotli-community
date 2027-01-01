@@ -31,8 +31,7 @@ export type ToastAction = {
 };
 
 export type ToastInput = {
-  /** The line under the label, which carries the deeplink. The label stands alone without it. */
-  text?: string | undefined;
+  text: string;
   label: string;
   deeplink?: string | undefined;
   /** Drawn bare in the tone's colour. Its tone's icon without one, and always the warning glyph for warn and err. */
@@ -47,7 +46,7 @@ export type ToastInput = {
 
 export type ToastEntry = {
   id: number;
-  text?: string | undefined;
+  text: string;
   label: string;
   deeplink?: string | undefined;
   icon?: Component<IconProps> | undefined;

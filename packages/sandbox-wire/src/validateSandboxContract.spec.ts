@@ -41,7 +41,11 @@ function catchContractError(contract: SandboxContractMessage): SandboxContractEr
 describe('validateSandboxContract', () => {
   it('As the sandbox, when the host replies with a valid contract, I read every field from the message', () => {
     // Given the host's reply to a contract request.
-    const contract = buildContract({ fullReset: '1', resolutionId: 'f1e2d3c4-b5a6-4778-8899-aabbccddeeff' });
+    const contract = buildContract({
+      fullReset: '1',
+      resolutionId: 'f1e2d3c4-b5a6-4778-8899-aabbccddeeff',
+      pageUrl: 'https://dot.li/pr16.my-app/invite?x=1#top',
+    });
 
     // When the sandbox validates it.
     const params = validateSandboxContract(contract);
@@ -53,7 +57,19 @@ describe('validateSandboxContract', () => {
       network: 'paseo-next-v2',
       fullReset: true,
       resolutionId: 'f1e2d3c4-b5a6-4778-8899-aabbccddeeff',
+      pageUrl: 'https://dot.li/pr16.my-app/invite?x=1#top',
     });
+  });
+
+  it.each([
+    ['no page address', {}],
+    ['a page address that is no web address', { pageUrl: 'javascript:alert(1)' }],
+  ])('As the sandbox, when the host replies with %s, I load without one', (_name, overrides) => {
+    // When
+    const params = validateSandboxContract(buildContract(overrides));
+
+    // Then
+    expect(params.pageUrl).toBeNull();
   });
 
   it('As the sandbox, I treat a contract that omits a required field as a recoverable failure', () => {

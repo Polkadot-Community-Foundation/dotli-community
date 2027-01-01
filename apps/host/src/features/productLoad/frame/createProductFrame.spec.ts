@@ -1117,6 +1117,7 @@ describe('product frame contract', () => {
           cid: 'real-cid',
           chainBackend: getBackend(),
           network: getNetwork(),
+          pageUrl: 'http://localhost:3000/',
           v: String(SANDBOX_SCHEMA_VERSION),
         },
         targetOrigin: options.allowedOrigin,
