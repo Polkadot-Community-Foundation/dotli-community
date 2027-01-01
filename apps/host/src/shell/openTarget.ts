@@ -41,7 +41,7 @@ export async function openTarget(target: LocalTarget, shell: Shell): Promise<voi
   // No dotNS name to verify, so the shield is settled as soon as the product shows. The bar folds for the page's life,
   // so the cleanup goes unused.
   startShieldAutoHide({ loggedIn: authState.loggedInStore, arm: pageTopbarAutoHide.arm }).settle();
-  history.replaceState(null, '', getLocalTargetPath(target));
+  history.replaceState(history.state, '', getLocalTargetPath(target));
   performance.mark('dotli:main:end');
   if (proxied) {
     debugBus.emit({
